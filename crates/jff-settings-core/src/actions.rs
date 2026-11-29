@@ -45,6 +45,7 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("screenshot-window", ArgKind::None),
     ("toggle-shortcuts-inhibit", ArgKind::None),
     ("toggle-stats", ArgKind::None),
+    ("toggle-freeze", ArgKind::None),
     ("zoom-in", ArgKind::None),
     ("zoom-out", ArgKind::None),
     ("zoom-reset", ArgKind::None),

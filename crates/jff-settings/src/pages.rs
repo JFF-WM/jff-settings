@@ -169,7 +169,7 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "multitasking",
             title: "Multitasking",
-            keywords: "workspaces hot corner overview switcher alt tab wall drag maximize focus follows mouse warp zoom magnifier edge close kill unresponsive clipboard history",
+            keywords: "workspaces hot corner overview switcher alt tab wall drag maximize focus follows mouse warp zoom magnifier freeze edge close kill unresponsive clipboard history",
             body: Body::Groups(multitasking()),
         },
         Page {
@@ -712,6 +712,12 @@ fn multitasking() -> Vec<Group> {
                     &["warp-mouse-to-focus"],
                     "Mouse Follows Focus",
                     "The pointer jumps to a window that gets focus by other means, like Alt+Tab. Use it with Focus Follows Mouse",
+                    false,
+                ),
+                flag(
+                    &["minimize-on-freeze"],
+                    "Minimize Windows When Freezing",
+                    "The Freeze Window shortcut minimizes the window first, so a frozen app is out of sight. Unminimizing or maximizing it thaws it",
                     false,
                 ),
             ],
@@ -1692,7 +1698,7 @@ pub fn container_groups() -> Vec<Group> {
             &["tiling-containers"],
             "Tiling Containers",
             "Groups of windows that tile among themselves. Needed by container rules, Open in Container and the container shortcuts",
-            false,
+            true,
         ),
         flag(
             &["remember-container-layouts"],
