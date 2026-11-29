@@ -87,6 +87,111 @@ pub fn parse_wlr_randr(text: &str) -> Vec<(String, Vec<Mode>)> {
     outputs
 }
 
+/// What `wlr-randr` knows about one connected display.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Display {
+    /// The connector, like `DP-1`.
+    pub name: String,
+    /// What the display calls itself, like `Dell Inc. DELL U2723QE`. Can be empty.
+    pub description: String,
+    pub enabled: bool,
+    pub modes: Vec<Mode>,
+    /// Where it sits on the shared desktop right now.
+    pub position: Option<(i64, i64)>,
+    /// `normal`, `90`, `flipped-180` and so on, as `wlr-randr` prints it.
+    pub transform: String,
+    pub scale: f64,
+}
+
+impl Display {
+    pub fn current(&self) -> Option<&Mode> {
+        self.modes.iter().find(|m| m.current)
+    }
+
+    pub fn preferred(&self) -> Option<&Mode> {
+        self.modes.iter().find(|m| m.preferred)
+    }
+}
+
+/// Every connected display, in the order `wlr-randr` lists them. Empty when `wlr-randr` is
+/// missing or fails.
+pub fn list() -> Vec<Display> {
+    let Ok(out) = Command::new("wlr-randr").output() else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    parse_displays(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Same text as [`parse_wlr_randr`], with everything else the display reports.
+pub fn parse_displays(text: &str) -> Vec<Display> {
+    let mut displays: Vec<Display> = Vec::new();
+    let mut in_modes = false;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        if !line.starts_with(char::is_whitespace) {
+            let name = line.split_whitespace().next().unwrap_or_default();
+            let description = match (line.find('"'), line.rfind('"')) {
+                (Some(a), Some(b)) if b > a => line[a + 1..b].to_owned(),
+                _ => String::new(),
+            };
+            displays.push(Display {
+                name: name.to_owned(),
+                description: if description == name {
+                    String::new()
+                } else {
+                    description
+                },
+                enabled: true,
+                transform: "normal".to_owned(),
+                scale: 1.0,
+                ..Display::default()
+            });
+            in_modes = false;
+            continue;
+        }
+        let Some(display) = displays.last_mut() else {
+            continue;
+        };
+        let trimmed = line.trim();
+        if trimmed == "Modes:" {
+            in_modes = true;
+            continue;
+        }
+        if in_modes {
+            if let Some(mode) = parse_mode_line(trimmed) {
+                add(&mut display.modes, mode);
+                continue;
+            }
+            in_modes = false;
+        }
+        if let Some((key, value)) = trimmed.split_once(':') {
+            let value = value.trim();
+            match key.trim() {
+                "Enabled" => display.enabled = value == "yes",
+                "Position" => {
+                    display.position = value
+                        .split_once(',')
+                        .and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
+                }
+                "Transform" => display.transform = value.to_owned(),
+                "Scale" => display.scale = value.parse().unwrap_or(1.0),
+                _ => {}
+            }
+        }
+    }
+    for display in &mut displays {
+        display
+            .modes
+            .sort_by_key(|m| std::cmp::Reverse((m.width * m.height, m.width, m.refresh)));
+    }
+    displays
+}
+
 /// Keeps the first of the modes that round to the same value, and any flag the others had.
 fn add(modes: &mut Vec<Mode>, mode: Mode) {
     match modes.iter_mut().find(|m| m.value() == mode.value()) {
@@ -173,6 +278,36 @@ HDMI-A-2 "HDMI-A-2"
         assert!(sixty.preferred && !sixty.current);
         assert_eq!(sixty.label(), "1920 × 1080 @ 60 Hz (preferred)");
         assert_eq!(modes[0].label(), "1920 × 1080 @ 165 Hz (current)");
+    }
+
+    #[test]
+    fn reads_what_a_display_reports() {
+        let displays = parse_displays(SAMPLE);
+        assert_eq!(displays.len(), 2);
+        let dp = &displays[0];
+        assert_eq!(dp.name, "DP-1");
+        assert_eq!(dp.description, "");
+        assert_eq!(dp.position, Some((2560, 0)));
+        assert_eq!(dp.transform, "normal");
+        assert!((dp.scale - 1.0).abs() < 1e-9);
+        assert_eq!(
+            dp.current().map(Mode::value).as_deref(),
+            Some("1920x1080@165")
+        );
+        assert_eq!(
+            dp.preferred().map(Mode::value).as_deref(),
+            Some("1920x1080@60")
+        );
+        assert_eq!(displays[1].position, Some((0, 0)));
+    }
+
+    #[test]
+    fn reads_the_description() {
+        let text = "eDP-1 \"Sharp Corporation 0x1453\"\n  Enabled: no\n  Scale: 1.500000\n";
+        let displays = parse_displays(text);
+        assert_eq!(displays[0].description, "Sharp Corporation 0x1453");
+        assert!(!displays[0].enabled);
+        assert!((displays[0].scale - 1.5).abs() < 1e-9);
     }
 
     #[test]

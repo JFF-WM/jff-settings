@@ -2,7 +2,7 @@
 //! A list gets rebuilt from the config whenever an entry is added, removed or moved, since
 //! entries are addressed by position (`window-rule#2`, `*#5`).
 
-use crate::pages::{self, Group, TextList};
+use crate::pages::{self, TextList};
 use crate::widgets::{build_groups, build_row, refs};
 use crate::Ctx;
 use adw::prelude::*;
@@ -13,7 +13,7 @@ use libadwaita as adw;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-fn flat_button(icon: &str, tooltip: &str) -> gtk::Button {
+pub(crate) fn flat_button(icon: &str, tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name(icon);
     button.set_valign(gtk::Align::Center);
     button.add_css_class("flat");
@@ -21,18 +21,18 @@ fn flat_button(icon: &str, tooltip: &str) -> gtk::Button {
     button
 }
 
-fn trash_button(tooltip: &str) -> gtk::Button {
+pub(crate) fn trash_button(tooltip: &str) -> gtk::Button {
     flat_button("user-trash-symbolic", tooltip)
 }
 
-fn entry(title: &str) -> adw::EntryRow {
+pub(crate) fn entry(title: &str) -> adw::EntryRow {
     let row = adw::EntryRow::new();
     row.set_title(title);
     row.set_show_apply_button(true);
     row
 }
 
-fn empty_state(icon: &str, title: &str, description: &str) -> adw::StatusPage {
+pub(crate) fn empty_state(icon: &str, title: &str, description: &str) -> adw::StatusPage {
     let status = adw::StatusPage::builder()
         .icon_name(icon)
         .title(title)
@@ -77,7 +77,7 @@ impl Dynamic {
 
 /// Rebuild once the current signal handler is done. Removing the row that is still
 /// running its own handler isn't safe.
-fn later(f: impl FnOnce() + 'static) {
+pub(crate) fn later(f: impl FnOnce() + 'static) {
     gtk::glib::idle_add_local_once(f);
 }
 
@@ -180,105 +180,6 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         });
     }
     list.push(&add);
-}
-
-// displays
-
-pub fn outputs_page(extra: &[Group], ctx: &Ctx) -> gtk::Widget {
-    let page = adw::PreferencesPage::new();
-    let list = Dynamic::new(
-        "Displays",
-        "A display that isn't listed here uses its own defaults",
-    );
-    page.add(&list.group);
-
-    let add_group = adw::PreferencesGroup::new();
-    let add = entry("Connector Name, for example DP-1");
-    {
-        let (ctx, list) = (ctx.clone(), list.clone());
-        add.connect_apply(move |r| {
-            let name = r.text().trim().to_owned();
-            if name.is_empty() {
-                return;
-            }
-            ctx.cfg
-                .borrow_mut()
-                .add(&["outputs"], "output", &[Arg::Str(name)]);
-            r.set_text("");
-            (ctx.changed)();
-            fill_outputs(&list, &ctx);
-        });
-    }
-    add_group.set_title("Add a Display");
-    add_group.add(&add);
-    page.add(&add_group);
-
-    fill_outputs(&list, ctx);
-    build_groups(&page, extra, &[], ctx);
-    page.upcast()
-}
-
-fn fill_outputs(list: &Dynamic, ctx: &Ctx) {
-    list.clear();
-    let count = ctx.cfg.borrow().count(&["outputs"], "output");
-    if count == 0 {
-        list.push(&empty_state(
-            "video-display-symbolic",
-            "No Displays Configured",
-            "Add a display by its connector name to set its mode, position and more",
-        ));
-        return;
-    }
-    for i in 0..count {
-        let root = vec!["outputs".to_owned(), format!("output#{i}")];
-        let name = match ctx.cfg.borrow().args(&refs(&root)).first() {
-            Some(Arg::Str(name)) => name.clone(),
-            _ => String::new(),
-        };
-        let expander = adw::ExpanderRow::new();
-        expander.set_title(&gtk::glib::markup_escape_text(&name));
-
-        let name_row = entry("Connector Name");
-        name_row.set_text(&name);
-        {
-            let (ctx, root, expander, list) =
-                (ctx.clone(), root.clone(), expander.clone(), list.clone());
-            name_row.connect_apply(move |r| {
-                let text = r.text().trim().to_owned();
-                if text.is_empty() {
-                    return;
-                }
-                ctx.cfg
-                    .borrow_mut()
-                    .set_args(&refs(&root), &[Arg::Str(text.clone())]);
-                expander.set_title(&gtk::glib::markup_escape_text(&text));
-                (ctx.changed)();
-                // The mode list belongs to the connector, so build the rows again.
-                let (ctx, list) = (ctx.clone(), list.clone());
-                later(move || fill_outputs(&list, &ctx));
-            });
-        }
-        expander.add_row(&name_row);
-        for field in pages::output_fields() {
-            expander.add_row(&build_row(&field, &root, ctx, None).0);
-        }
-        let remove_row = adw::ActionRow::new();
-        remove_row.set_title("Remove This Display");
-        remove_row.set_subtitle("It goes back to its defaults");
-        let remove = trash_button("Remove");
-        {
-            let (ctx, root, list) = (ctx.clone(), root.clone(), list.clone());
-            remove.connect_clicked(move |_| {
-                ctx.cfg.borrow_mut().remove(&refs(&root));
-                (ctx.changed)();
-                let (ctx, list) = (ctx.clone(), list.clone());
-                later(move || fill_outputs(&list, &ctx));
-            });
-        }
-        remove_row.add_suffix(&remove);
-        expander.add_row(&remove_row);
-        list.push(&expander);
-    }
 }
 
 // mouse and touchpad

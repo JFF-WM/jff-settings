@@ -1,3 +1,4 @@
+mod displays;
 mod lists;
 mod pages;
 mod widgets;
@@ -38,8 +39,83 @@ fn icon(page_id: &str) -> &'static str {
     }
 }
 
+/// The color of the badge behind a page's icon in the sidebar.
+fn badge(page_id: &str) -> &'static str {
+    match page_id {
+        "displays" => "badge-blue",
+        "appearance" => "badge-purple",
+        "effects" => "badge-pink",
+        "multitasking" => "badge-teal",
+        "containers" => "badge-indigo",
+        "keyboard" => "badge-slate",
+        "pointer" => "badge-green",
+        "shortcuts" => "badge-orange",
+        "rules" => "badge-yellow",
+        "startup" => "badge-red",
+        _ => "badge-slate",
+    }
+}
+
+const CSS: &str = "
+.page-badge {
+    min-width: 30px;
+    min-height: 30px;
+    border-radius: 9px;
+    color: white;
+    box-shadow: inset 0 -1px 0 alpha(black, 0.18), 0 1px 2px alpha(black, 0.25);
+}
+.badge-blue   { background-image: linear-gradient(135deg, #62a0ea, #1c71d8); }
+.badge-purple { background-image: linear-gradient(135deg, #c061cb, #813d9c); }
+.badge-pink   { background-image: linear-gradient(135deg, #ee6fa6, #c64600); }
+.badge-teal   { background-image: linear-gradient(135deg, #5bc8af, #1a8d9e); }
+.badge-indigo { background-image: linear-gradient(135deg, #8a7fe0, #4a3a9c); }
+.badge-slate  { background-image: linear-gradient(135deg, #9a9996, #5e5c64); }
+.badge-green  { background-image: linear-gradient(135deg, #57e389, #26a269); }
+.badge-orange { background-image: linear-gradient(135deg, #ffa348, #e66100); }
+.badge-yellow { background-image: linear-gradient(135deg, #f8e45c, #d99a06); }
+.badge-red    { background-image: linear-gradient(135deg, #ff7b63, #c01c28); }
+
+.display-canvas {
+    border-radius: 14px;
+    background-color: alpha(@accent_bg_color, 0.07);
+    background-image: radial-gradient(circle, alpha(currentColor, 0.16) 1px, transparent 1.5px);
+    background-size: 18px 18px;
+    border: 1px solid alpha(currentColor, 0.12);
+}
+.display-tile {
+    padding: 4px 8px;
+    border-radius: 9px;
+    background-color: @card_bg_color;
+    border: 2px solid alpha(currentColor, 0.22);
+    box-shadow: 0 3px 10px alpha(black, 0.22);
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+.display-tile.selected {
+    border-color: @accent_bg_color;
+    background-color: mix(@card_bg_color, @accent_bg_color, 0.22);
+}
+.display-tile.off { opacity: 0.55; }
+.display-tile.disconnected { border-style: dashed; opacity: 0.7; }
+
+.applied { color: @success_color; font-weight: 600; }
+";
+
+fn load_css() {
+    let provider = gtk::CssProvider::new();
+    #[allow(deprecated)]
+    provider.load_from_data(CSS);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
 fn main() -> gtk::glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
+    app.connect_startup(|_| load_css());
     app.connect_activate(build_ui);
     app.run()
 }
@@ -82,6 +158,18 @@ fn build_ui(app: &adw::Application) {
     let cfg = Rc::new(RefCell::new(cfg));
     let toasts = adw::ToastOverlay::new();
 
+    // a quiet "Applied" in the header after every good save
+    let applied = gtk::Revealer::new();
+    applied.set_transition_type(gtk::RevealerTransitionType::Crossfade);
+    {
+        let label = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        label.add_css_class("applied");
+        label.append(&gtk::Image::from_icon_name("emblem-ok-symbolic"));
+        label.append(&gtk::Label::new(Some("Applied")));
+        applied.set_child(Some(&label));
+    }
+    let applied_count = Rc::new(std::cell::Cell::new(0u32));
+
     // saves go out half a second after the last edit, so typing in a field doesn't write
     // the file on every keystroke. jff watches it, a good save applies right away
     let pending: Rc<RefCell<Option<gtk::glib::SourceId>>> = Rc::new(RefCell::new(None));
@@ -89,10 +177,26 @@ fn build_ui(app: &adw::Application) {
         let cfg = cfg.clone();
         let toasts = toasts.clone();
         let banner = banner.clone();
+        let (applied, applied_count) = (applied.clone(), applied_count.clone());
         Rc::new(move || {
             let result = cfg.borrow_mut().save();
             match result {
-                Ok(()) => banner.set_revealed(false),
+                Ok(()) => {
+                    banner.set_revealed(false);
+                    let generation = applied_count.get().wrapping_add(1);
+                    applied_count.set(generation);
+                    applied.set_reveal_child(true);
+                    let (applied, applied_count) = (applied.clone(), applied_count.clone());
+                    gtk::glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(2_000),
+                        move || {
+                            // a newer save keeps it up a little longer
+                            if applied_count.get() == generation {
+                                applied.set_reveal_child(false);
+                            }
+                        },
+                    );
+                }
                 Err(e) => {
                     let toast = adw::Toast::new(&format!("Not applied: {e}"));
                     toast.set_timeout(8);
@@ -138,6 +242,8 @@ fn build_ui(app: &adw::Application) {
     let pages = pages::build();
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
+    stack.set_transition_type(gtk::StackTransitionType::Crossfade);
+    stack.set_transition_duration(150);
     for page in &pages {
         let widget: gtk::Widget = match &page.body {
             Body::Groups(groups) => {
@@ -145,7 +251,7 @@ fn build_ui(app: &adw::Application) {
                 widgets::build_groups(&prefs, groups, &[], &ctx);
                 prefs.upcast()
             }
-            Body::Outputs(extra) => lists::outputs_page(extra, &ctx),
+            Body::Outputs(extra) => displays::page(extra, &ctx),
             Body::Rules => lists::rules_page(&ctx),
             Body::Binds => lists::binds_page(&ctx),
             Body::Pointer => lists::pointer_page(&ctx),
@@ -161,11 +267,28 @@ fn build_ui(app: &adw::Application) {
     sidebar_list.add_css_class("navigation-sidebar");
     for page in &pages {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.set_margin_top(8);
-        row.set_margin_bottom(8);
+        row.set_margin_top(6);
+        row.set_margin_bottom(6);
         row.set_margin_start(6);
         row.set_margin_end(6);
-        row.append(&gtk::Image::from_icon_name(icon(page.id)));
+        let badge_box = gtk::CenterBox::new();
+        badge_box.add_css_class("page-badge");
+        badge_box.add_css_class(badge(page.id));
+        // a fixed square: the badge must not grow to fill the row, so nothing in it may expand
+        badge_box.set_halign(gtk::Align::Center);
+        badge_box.set_valign(gtk::Align::Center);
+        badge_box.set_hexpand(false);
+        badge_box.set_vexpand(false);
+        badge_box.set_size_request(30, 30);
+        let badge_icon = gtk::Image::from_icon_name(icon(page.id));
+        badge_icon.set_pixel_size(16);
+        badge_icon.set_hexpand(false);
+        badge_icon.set_vexpand(false);
+        badge_icon.set_halign(gtk::Align::Center);
+        badge_icon.set_valign(gtk::Align::Center);
+        // a CenterBox puts the icon in the exact middle, a plain Box would pack it to the left
+        badge_box.set_center_widget(Some(&badge_icon));
+        row.append(&badge_box);
         row.append(
             &gtk::Label::builder()
                 .label(page.title)
@@ -243,6 +366,7 @@ fn build_ui(app: &adw::Application) {
     let menu = gtk::gio::Menu::new();
     menu.append(Some("Open Config File"), Some("win.open-config"));
     menu.append(Some("About jff Settings"), Some("win.about"));
+    menu.append(Some("Quit"), Some("app.quit"));
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .tooltip_text("Main Menu")
@@ -269,7 +393,9 @@ fn build_ui(app: &adw::Application) {
     content_box.append(&stack);
     toasts.set_child(Some(&content_box));
     let content_view = adw::ToolbarView::new();
-    content_view.add_top_bar(&adw::HeaderBar::new());
+    let content_header = adw::HeaderBar::new();
+    content_header.pack_end(&applied);
+    content_view.add_top_bar(&content_header);
     content_view.set_content(Some(&toasts));
     let first_title = pages.first().map_or("", |p| p.title);
     let content_page = adw::NavigationPage::new(&content_view, first_title);
@@ -315,6 +441,18 @@ fn build_ui(app: &adw::Application) {
     window.add_breakpoint(breakpoint);
 
     // actions
+
+    let quit_action = gtk::gio::SimpleAction::new("quit", None);
+    {
+        let window = window.downgrade();
+        quit_action.connect_activate(move |_, _| {
+            if let Some(window) = window.upgrade() {
+                window.close();
+            }
+        });
+    }
+    app.add_action(&quit_action);
+    app.set_accels_for_action("app.quit", &["<Control>q"]);
 
     let search_action = gtk::gio::SimpleAction::new("search", None);
     {

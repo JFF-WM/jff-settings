@@ -146,10 +146,22 @@ fn text_row(title: &str, path: Vec<String>, prop: Option<&'static str>, ctx: &Ct
     row.upcast()
 }
 
-/// The mode of the display `root` points at, picked from what `wlr-randr` lists for it. The
-/// first entry is Automatic (no `mode` line). A mode in the file that the display doesn't
-/// offer stays in the list, so opening the window never changes the file. Without a list
-/// (no wlr-randr, display not connected) it is a text entry.
+/// `WIDTHxHEIGHT@HZ` as written in the config.
+pub(crate) fn parse_mode_value(value: &str) -> Option<modes::Mode> {
+    let (size, hz) = value.split_once('@')?;
+    let (w, h) = size.split_once('x')?;
+    Some(modes::Mode {
+        width: w.trim().parse().ok()?,
+        height: h.trim().parse().ok()?,
+        refresh: hz.trim().parse::<f64>().ok()?.round() as i64,
+        preferred: false,
+        current: false,
+    })
+}
+
+/// The mode of the display `root` points at: one drop-down for the resolution (Automatic
+/// first) and one for the refresh rates that resolution offers, read from `wlr-randr`. When
+/// there is nothing to read (no wlr-randr, display not connected) it is a text entry.
 fn mode_row(
     field: &Field,
     root: &[String],
@@ -161,48 +173,220 @@ fn mode_row(
         Some(Arg::Str(name)) => name.clone(),
         _ => String::new(),
     };
-    let modes = modes::for_output(&name);
-    if modes.is_empty() {
+    let mut offered = modes::for_output(&name);
+    if offered.is_empty() {
         return text_row("Mode, for example 1920x1080@60", path, prop, ctx);
     }
     let current = read_arg(&ctx.cfg.borrow(), &path, prop)
         .and_then(|arg| arg.as_str().map(str::to_owned))
         .filter(|value| !value.is_empty());
+    let current_mode = current.as_deref().and_then(parse_mode_value);
+    // a mode written by hand that the display doesn't offer stays selectable
+    if let Some(m) = &current_mode {
+        if !offered
+            .iter()
+            .any(|o| (o.width, o.height, o.refresh) == (m.width, m.height, m.refresh))
+        {
+            offered.push(m.clone());
+            offered.sort_by_key(|o| std::cmp::Reverse((o.width * o.height, o.width, o.refresh)));
+        }
+    }
+    let offered = Rc::new(offered);
 
-    // (value in the file, label), `None` is Automatic.
-    let mut items: Vec<(Option<String>, String)> = vec![(None, "Automatic".to_owned())];
-    items.extend(modes.iter().map(|m| (Some(m.value()), m.label())));
-    let selected = match &current {
+    // every resolution once, biggest first (the modes come sorted that way)
+    let mut sizes: Vec<(i64, i64)> = Vec::new();
+    for m in offered.iter() {
+        if !sizes.contains(&(m.width, m.height)) {
+            sizes.push((m.width, m.height));
+        }
+    }
+    let sizes = Rc::new(sizes);
+    let size_label = {
+        let offered = offered.clone();
+        move |(w, h): (i64, i64)| {
+            let preferred = offered
+                .iter()
+                .any(|m| m.width == w && m.height == h && m.preferred);
+            if preferred {
+                format!("{w} × {h} (Preferred)")
+            } else {
+                format!("{w} × {h}")
+            }
+        }
+    };
+    let refreshes_for = {
+        let offered = offered.clone();
+        move |(w, h): (i64, i64)| -> Vec<i64> {
+            let mut rates: Vec<i64> = offered
+                .iter()
+                .filter(|m| m.width == w && m.height == h)
+                .map(|m| m.refresh)
+                .collect();
+            rates.sort_unstable_by(|a, b| b.cmp(a));
+            rates.dedup();
+            rates
+        }
+    };
+
+    let size_names: Vec<String> = std::iter::once("Automatic".to_owned())
+        .chain(sizes.iter().map(|s| size_label(*s)))
+        .collect();
+    let size_refs: Vec<&str> = size_names.iter().map(String::as_str).collect();
+    let size_list = gtk::StringList::new(&size_refs);
+    let rate_list = gtk::StringList::new(&[]);
+
+    let selected_size = current_mode
+        .as_ref()
+        .and_then(|m| sizes.iter().position(|s| *s == (m.width, m.height)))
+        .map_or(0, |i| i + 1);
+    let chosen_rate: Rc<Cell<Option<i64>>> =
+        Rc::new(Cell::new(current_mode.as_ref().map(|m| m.refresh)));
+    let rate_values: Rc<RefCell<Vec<i64>>> = Rc::new(RefCell::new(Vec::new()));
+    let fill_rates = {
+        let (rate_list, rate_values) = (rate_list.clone(), rate_values.clone());
+        move |rates: Vec<i64>| {
+            let labels: Vec<String> = rates.iter().map(|r| format!("{r} Hz")).collect();
+            let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            rate_list.splice(0, rate_list.n_items(), &label_refs);
+            *rate_values.borrow_mut() = rates;
+        }
+    };
+    if selected_size > 0 {
+        fill_rates(refreshes_for(sizes[selected_size - 1]));
+    }
+
+    let size_drop = gtk::DropDown::new(Some(size_list), gtk::Expression::NONE);
+    size_drop.set_valign(gtk::Align::Center);
+    size_drop.set_enable_search(false);
+    size_drop.set_selected(selected_size as u32);
+    let rate_drop = gtk::DropDown::new(Some(rate_list.clone()), gtk::Expression::NONE);
+    rate_drop.set_valign(gtk::Align::Center);
+    let initial_rate = current_mode
+        .as_ref()
+        .and_then(|m| rate_values.borrow().iter().position(|r| *r == m.refresh))
+        .unwrap_or(0);
+    rate_drop.set_selected(initial_rate as u32);
+    rate_drop.set_sensitive(selected_size > 0);
+
+    let row = adw::ActionRow::new();
+    titled(&row, field);
+    row.add_suffix(&size_drop);
+    row.add_suffix(&rate_drop);
+    row.set_activatable_widget(Some(&size_drop));
+
+    let silent = Rc::new(Cell::new(false));
+    let write = {
+        let (ctx, path) = (ctx.clone(), path.clone());
+        Rc::new(move |value: Option<String>| {
+            let mut cfg = ctx.cfg.borrow_mut();
+            match value {
+                None => clear(&mut cfg, &path, prop),
+                Some(value) => write_arg(&mut cfg, &path, prop, Arg::Str(value)),
+            }
+            drop(cfg);
+            (ctx.changed)();
+        })
+    };
+    {
+        let (sizes, rate_drop, chosen_rate, silent, write) = (
+            sizes.clone(),
+            rate_drop.clone(),
+            chosen_rate.clone(),
+            silent.clone(),
+            write.clone(),
+        );
+        let refreshes_for = refreshes_for.clone();
+        size_drop.connect_selected_notify(move |d| {
+            let Some(size) = (d.selected() as usize)
+                .checked_sub(1)
+                .and_then(|i| sizes.get(i).copied())
+            else {
+                silent.set(true);
+                fill_rates(Vec::new());
+                silent.set(false);
+                rate_drop.set_sensitive(false);
+                write(None);
+                return;
+            };
+            let rates = refreshes_for(size);
+            // keep the refresh rate when the new resolution offers it, else the fastest
+            let pick = chosen_rate
+                .get()
+                .and_then(|r| rates.iter().position(|x| *x == r))
+                .unwrap_or(0);
+            let rate = rates.get(pick).copied().unwrap_or(60);
+            silent.set(true);
+            fill_rates(rates);
+            rate_drop.set_selected(pick as u32);
+            silent.set(false);
+            rate_drop.set_sensitive(true);
+            chosen_rate.set(Some(rate));
+            write(Some(format!("{}x{}@{rate}", size.0, size.1)));
+        });
+    }
+    {
+        let (sizes, size_drop, rate_values, chosen_rate, silent) = (
+            sizes.clone(),
+            size_drop.clone(),
+            rate_values.clone(),
+            chosen_rate.clone(),
+            silent.clone(),
+        );
+        rate_drop.connect_selected_notify(move |d| {
+            if silent.get() {
+                return;
+            }
+            let Some(size) = (size_drop.selected() as usize)
+                .checked_sub(1)
+                .and_then(|i| sizes.get(i).copied())
+            else {
+                return;
+            };
+            let Some(rate) = rate_values.borrow().get(d.selected() as usize).copied() else {
+                return;
+            };
+            chosen_rate.set(Some(rate));
+            write(Some(format!("{}x{}@{rate}", size.0, size.1)));
+        });
+    }
+    row.upcast()
+}
+
+/// Display scale: Default, then the usual percentages.
+fn scale_row(field: &Field, path: Vec<String>, ctx: &Ctx) -> gtk::Widget {
+    const PRESETS: [f64; 6] = [1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+    let percent = |v: f64| format!("{}%", (v * 100.0).round() as i64);
+    let current = ctx.cfg.borrow().get_float(&refs(&path));
+    let mut values: Vec<Option<f64>> = vec![None];
+    values.extend(PRESETS.iter().map(|p| Some(*p)));
+    let mut labels: Vec<String> = vec!["Default (100%)".to_owned()];
+    labels.extend(PRESETS.iter().map(|p| percent(*p)));
+    let selected = match current {
         None => 0,
-        Some(value) => match items.iter().position(|(v, _)| v.as_deref() == Some(value)) {
-            Some(i) => i,
+        Some(v) if (v - 1.0).abs() < 0.001 => 0,
+        Some(v) => match PRESETS.iter().position(|p| (p - v).abs() < 0.001) {
+            Some(i) => i + 1,
             None => {
-                items.push((Some(value.clone()), format!("{value} (not offered)")));
-                items.len() - 1
+                values.push(Some(v));
+                labels.push(format!("{} (Custom)", percent(v)));
+                values.len() - 1
             }
         },
     };
-
     let row = adw::ComboRow::new();
     titled(&row, field);
-    let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
-    row.set_model(Some(&gtk::StringList::new(&labels)));
-    row.set_expression(Some(&gtk::PropertyExpression::new(
-        gtk::StringObject::static_type(),
-        None::<gtk::Expression>,
-        "string",
-    )));
-    row.set_enable_search(true);
+    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+    row.set_model(Some(&gtk::StringList::new(&label_refs)));
     row.set_selected(selected as u32);
     let ctx = ctx.clone();
     row.connect_selected_notify(move |r| {
-        let Some((value, _)) = items.get(r.selected() as usize) else {
+        let Some(value) = values.get(r.selected() as usize) else {
             return;
         };
         let mut cfg = ctx.cfg.borrow_mut();
         match value {
-            None => clear(&mut cfg, &path, prop),
-            Some(value) => write_arg(&mut cfg, &path, prop, Arg::Str(value.clone())),
+            None => cfg.remove(&refs(&path)),
+            Some(v) => cfg.set_float(&refs(&path), *v),
         }
         drop(cfg);
         (ctx.changed)();
@@ -212,6 +396,18 @@ fn mode_row(
 
 /// Adds one PreferencesGroup per group to the page.
 pub fn build_groups(page: &adw::PreferencesPage, groups: &[Group], root: &[String], ctx: &Ctx) {
+    for group in build_group_widgets(groups, root, ctx) {
+        page.add(&group);
+    }
+}
+
+/// The same groups, not added anywhere yet, for pages that rebuild part of themselves.
+pub fn build_group_widgets(
+    groups: &[Group],
+    root: &[String],
+    ctx: &Ctx,
+) -> Vec<adw::PreferencesGroup> {
+    let mut out = Vec::new();
     for group in groups {
         let g = adw::PreferencesGroup::new();
         g.set_title(&gtk::glib::markup_escape_text(group.title));
@@ -242,11 +438,11 @@ pub fn build_groups(page: &adw::PreferencesPage, groups: &[Group], root: &[Strin
             }
         }
         if !group.fields.is_empty() {
-            page.add(&g);
+            out.push(g);
         }
         for spec in &group.lists {
             let widget = lists::text_list(spec, ctx);
-            page.add(&widget);
+            out.push(widget.clone());
             if group.gated {
                 gated.borrow_mut().push(widget.upcast());
             }
@@ -255,6 +451,7 @@ pub fn build_groups(page: &adw::PreferencesPage, groups: &[Group], root: &[Strin
             widget.set_sensitive(initial);
         }
     }
+    out
 }
 
 /// Titles and subtitles are plain text, so no markup parsing.
@@ -518,6 +715,7 @@ pub fn build_row(
         }
         Kind::Text => (text_row(field.title, path, prop, ctx), true),
         Kind::Mode => (mode_row(field, root, path, prop, ctx), true),
+        Kind::Scale => (scale_row(field, path, ctx), true),
         Kind::Color { default, optional } => {
             let default: &'static str = *default;
             let fallback = || gtk::gdk::RGBA::parse(default).unwrap_or(gtk::gdk::RGBA::BLACK);

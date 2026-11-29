@@ -54,6 +54,9 @@ pub enum Kind {
     /// `mode "WIDTHxHEIGHT@HZ"` of a display: a searchable list of what the display offers
     /// (from `wlr-randr`) with Automatic first, or a text entry when there is no list.
     Mode,
+    /// `scale` of a display: Default, then the usual percentages. A value written by hand
+    /// that isn't one of them gets its own entry, so it is never lost.
+    Scale,
     /// Written as "#rrggbbaa".
     Color {
         default: &'static str,
@@ -155,6 +158,12 @@ impl Page {
 pub fn build() -> Vec<Page> {
     vec![
         Page {
+            id: "displays",
+            title: "Displays",
+            keywords: "monitor output resolution mode refresh rate hdr tone map bt2390 knee content metadata sdr white peak icc profile position vrr tearing color management transfer gamma contrast saturation white balance black level shadow gamut luminance",
+            body: Body::Outputs(displays()),
+        },
+        Page {
             id: "appearance",
             title: "Appearance",
             keywords: "gaps corners radius border color decorations title bar osd font maximize fill",
@@ -177,12 +186,6 @@ pub fn build() -> Vec<Page> {
             title: "Containers",
             keywords: "tiling groups tile layout name match app id title tag remember hide behind",
             body: Body::Containers,
-        },
-        Page {
-            id: "displays",
-            title: "Displays",
-            keywords: "monitor output resolution mode refresh rate hdr tone map bt2390 knee content metadata sdr white peak icc profile position vrr tearing color management transfer gamma contrast saturation white balance black level shadow gamut luminance",
-            body: Body::Outputs(displays()),
         },
         Page {
             id: "keyboard",
@@ -1029,7 +1032,7 @@ fn multitasking() -> Vec<Group> {
 fn displays() -> Vec<Group> {
     vec![
         group(
-            "Color",
+            "Color for All Displays",
             vec![
                 flag(
                     &["color-management", "off"],
@@ -1058,7 +1061,7 @@ fn displays() -> Vec<Group> {
             ],
         ),
         group(
-            "Gaming",
+            "Gaming for All Displays",
             vec![
                 flag(
                     &["allow-tearing"],
@@ -1250,8 +1253,9 @@ fn system() -> Vec<Group> {
     ]
 }
 
-/// Rows for one `output "NAME" { }`, relative to that node.
-pub fn output_fields() -> Vec<Field> {
+/// The groups for one `output "NAME" { }`, relative to that node. The first group carries the
+/// display's name and model, the caller sets its title.
+pub fn output_groups() -> Vec<Group> {
     const SYNC: &[(&str, &str)] = &[
         ("off", "Off"),
         ("fullscreen", "Fullscreen Only"),
@@ -1269,164 +1273,191 @@ pub fn output_fields() -> Vec<Field> {
     ];
     const SDR_TRANSFER: &[(&str, &str)] = &[("srgb", "sRGB"), ("gamma22", "Gamma 2.2")];
     const GAMUT_MAP: &[(&str, &str)] = &[("compress", "Compress"), ("clip", "Clip")];
+    const SPLIT: &[(&str, &str)] = &[
+        ("auto", "Automatic"),
+        ("horizontal", "Side by Side"),
+        ("vertical", "One Above the Other"),
+    ];
     vec![
-        field(&["off"], "Turn Off This Display", "", Kind::Presence),
-        field(
-            &["position"],
-            "Position",
-            "Top-left corner on the shared desktop",
-            Kind::Pair {
-                min: -100_000,
-                max: 100_000,
-                default: (0, 0),
-            },
-        ),
-        field(
-            &["mode"],
-            "Mode",
-            "Read from wlr-randr. Automatic is the display's preferred mode",
-            Kind::Mode,
-        ),
-        field(
-            &["scale"],
-            "Scale",
-            "Draws the desktop larger, from 0.25 to 10",
-            Kind::Float {
-                min: 0.25,
-                max: 10.0,
-                step: 0.25,
-                digits: 2,
-                default: 1.0,
-                optional: true,
-            },
-        ),
-        pick(
-            &["split"],
-            "Container Split",
-            "How a window that joins a tiling container here is split off. Needs tiling containers",
-            &[
-                ("auto", "Automatic"),
-                ("horizontal", "Side by Side"),
-                ("vertical", "One Above the Other"),
+        group(
+            "Display",
+            vec![
+                field(
+                    &["mode"],
+                    "Resolution and Refresh Rate",
+                    "Automatic picks the display's preferred mode",
+                    Kind::Mode,
+                ),
+                field(
+                    &["scale"],
+                    "Scale",
+                    "Makes everything larger, handy on a high-resolution display",
+                    Kind::Scale,
+                ),
+                pick(
+                    &["transform"],
+                    "Orientation",
+                    "For a display that is mounted sideways or upside down",
+                    TRANSFORM,
+                    "Landscape",
+                ),
+                choice(
+                    &["adaptive-sync"],
+                    "Variable Refresh Rate",
+                    "Matches the refresh rate to what is on screen, if the display supports it",
+                    SYNC,
+                    "fullscreen",
+                ),
+                field(
+                    &["off"],
+                    "Turn Off This Display",
+                    "It stays connected but shows nothing",
+                    Kind::Presence,
+                ),
             ],
-            "Default",
         ),
-        pick(
-            &["transform"],
-            "Rotation",
-            "Turns the picture onto the panel, for a display that is mounted sideways or upside down",
-            TRANSFORM,
-            "Normal",
+        group(
+            "Position",
+            vec![
+                field(
+                    &["position"],
+                    "Position",
+                    "Top-left corner on the shared desktop. Drag the displays above to set it",
+                    Kind::Pair {
+                        min: -100_000,
+                        max: 100_000,
+                        default: (0, 0),
+                    },
+                ),
+                pick(
+                    &["split"],
+                    "Container Split",
+                    "How a window that joins a tiling container here is split off. Needs tiling containers",
+                    SPLIT,
+                    "Default",
+                ),
+            ],
         ),
-        choice(
-            &["adaptive-sync"],
-            "Variable Refresh Rate",
-            "",
-            SYNC,
-            "fullscreen",
-        ),
-        flag(
-            &["hdr"],
+        group(
             "HDR",
-            "Signals HDR10 when the monitor and connector can do it, and stays SDR when they can't",
-            false,
-        ),
-        int(
-            &["sdr-white"],
-            "SDR White",
-            "Brightness of SDR white on an HDR display, in cd/m². Lower it for more room for highlights",
-            10,
-            1000,
-            203,
+            vec![
+                flag(
+                    &["hdr"],
+                    "High Dynamic Range",
+                    "Signals HDR10 when the display and cable can do it, and stays SDR when they can't",
+                    false,
+                ),
+                int(
+                    &["sdr-white"],
+                    "SDR White",
+                    "Brightness of SDR white, in cd/m². Lower it for more room for highlights",
+                    10,
+                    1000,
+                    203,
+                )
+                .optional(),
+                choice(
+                    &["sdr-transfer"],
+                    "SDR Decoding",
+                    "How SDR windows are read. Gamma 2.2 gives the darker darks most SDR displays show",
+                    SDR_TRANSFER,
+                    "srgb",
+                ),
+                int(
+                    &["hdr-peak"],
+                    "Peak Brightness",
+                    "In cd/m², used instead of the one the display reports",
+                    100,
+                    10_000,
+                    400,
+                )
+                .optional(),
+                float(
+                    &["hdr-min-luminance"],
+                    "Black Level",
+                    "Black of the panel in cd/m², used instead of the one the display reports",
+                    (0.0, 1.0, 0.01, 3),
+                    0.0,
+                )
+                .optional(),
+                choice(
+                    &["hdr-tone-map"],
+                    "Tone Mapping",
+                    "How highlights brighter than the display can show are rolled off",
+                    TONE_MAP,
+                    "knee",
+                ),
+                flag(
+                    &["hdr-content-metadata"],
+                    "Use Content Brightness",
+                    "Fits the roll-off to the peak the content states",
+                    true,
+                ),
+                choice(
+                    &["hdr-gamut-map"],
+                    "Out-of-Gamut Colors",
+                    "Compress moves colors the display can't show toward gray, Clip cuts each channel. Needs the display's primaries",
+                    GAMUT_MAP,
+                    "compress",
+                ),
+            ],
         )
-        .optional(),
-        choice(
-            &["sdr-transfer"],
-            "SDR Decoding",
-            "How SDR windows are read on an HDR display. Gamma 2.2 gives the darker darks most SDR displays show. Only used with HDR on",
-            SDR_TRANSFER,
-            "srgb",
-        ),
-        int(
-            &["hdr-peak"],
-            "HDR Peak",
-            "Peak brightness in cd/m², used instead of the one the display reports",
-            100,
-            10_000,
-            400,
+        .described("Needs an HDR display and a cable that carries it")
+        .gated(),
+        group(
+            "Picture",
+            vec![
+                float(
+                    &["hdr-contrast"],
+                    "Contrast",
+                    "Around SDR white. Above 1 darks go down and highlights go up",
+                    (0.5, 2.0, 0.05, 2),
+                    1.0,
+                )
+                .optional(),
+                float(
+                    &["hdr-black-level"],
+                    "Shadow Lift",
+                    "Light added to the shadows in cd/m². A negative value crushes them",
+                    (-5.0, 5.0, 0.1, 2),
+                    0.0,
+                )
+                .optional(),
+                float(
+                    &["hdr-saturation"],
+                    "Saturation",
+                    "Color intensity, brightness is kept. 0 is gray",
+                    (0.0, 2.0, 0.05, 2),
+                    1.0,
+                )
+                .optional(),
+                field(
+                    &["hdr-white-balance"],
+                    "White Balance",
+                    "Gain of red, green and blue. Lower blue for a warmer picture",
+                    Kind::Triple {
+                        min: 0.5,
+                        max: 1.5,
+                        step: 0.01,
+                        default: [1.0, 1.0, 1.0],
+                    },
+                ),
+            ],
         )
-        .optional(),
-        float(
-            &["hdr-min-luminance"],
-            "Display Black Level",
-            "Black of the panel in cd/m², used instead of the one the display reports. The shadows are raised off it. Only used with HDR on",
-            (0.0, 1.0, 0.01, 3),
-            0.0,
-        )
-        .optional(),
-        float(
-            &["hdr-contrast"],
-            "Contrast",
-            "Around SDR white. Above 1 darks go down and highlights go up, under 1 the picture is flatter. Only used with HDR on",
-            (0.5, 2.0, 0.05, 2),
-            1.0,
-        )
-        .optional(),
-        float(
-            &["hdr-black-level"],
-            "Shadow Lift",
-            "Light added to the shadows in cd/m². A negative value crushes them. Only used with HDR on",
-            (-5.0, 5.0, 0.1, 2),
-            0.0,
-        )
-        .optional(),
-        float(
-            &["hdr-saturation"],
-            "Saturation",
-            "Color intensity, brightness is kept. 0 is gray. Only used with HDR on",
-            (0.0, 2.0, 0.05, 2),
-            1.0,
-        )
-        .optional(),
-        field(
-            &["hdr-white-balance"],
-            "White Balance",
-            "Gain of red, green and blue. Lower blue for a warmer picture. Only used with HDR on",
-            Kind::Triple {
-                min: 0.5,
-                max: 1.5,
-                step: 0.01,
-                default: [1.0, 1.0, 1.0],
-            },
+        .described("Fine tuning for HDR, only used while HDR is on"),
+        group(
+            "Color and Games",
+            vec![
+                text(&["icc-profile"], "ICC Profile Path"),
+                flag(&["color-management"], "Color Managed", "", true),
+                field(
+                    &["content-type-hint"],
+                    "Game Content Type",
+                    "Tells the monitor it's showing a game in fullscreen games",
+                    Kind::Presence,
+                ),
+            ],
         ),
-        choice(
-            &["hdr-tone-map"],
-            "HDR Tone Mapping",
-            "How highlights brighter than the display can show are rolled off. Only used with HDR on",
-            TONE_MAP,
-            "knee",
-        ),
-        flag(
-            &["hdr-content-metadata"],
-            "Use Content Brightness",
-            "Fits the roll-off to the peak the content states. Only used with HDR on",
-            true,
-        ),
-        choice(
-            &["hdr-gamut-map"],
-            "Out-of-Gamut Colors",
-            "Compress moves colors the display can't show toward gray, Clip cuts each channel. Needs the display's primaries. Only used with HDR on",
-            GAMUT_MAP,
-            "compress",
-        ),
-        text(&["icc-profile"], "ICC Profile Path"),
-        field(
-            &["content-type-hint"],
-            "Game Content Type",
-            "Tells the monitor it's showing a game in fullscreen games",
-            Kind::Presence,
-        ),
-        flag(&["color-management"], "Color Managed", "", true),
     ]
 }
 
