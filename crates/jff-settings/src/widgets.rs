@@ -18,7 +18,7 @@ pub fn refs(v: &[String]) -> Vec<&str> {
 
 // config access
 
-fn read_arg(cfg: &JffConfig, path: &[String], prop: Option<&str>) -> Option<Arg> {
+pub(crate) fn read_arg(cfg: &JffConfig, path: &[String], prop: Option<&str>) -> Option<Arg> {
     let p = refs(path);
     match prop {
         Some(key) => cfg.get_prop(&p, key),
@@ -26,7 +26,7 @@ fn read_arg(cfg: &JffConfig, path: &[String], prop: Option<&str>) -> Option<Arg>
     }
 }
 
-fn write_arg(cfg: &mut JffConfig, path: &[String], prop: Option<&str>, value: Arg) {
+pub(crate) fn write_arg(cfg: &mut JffConfig, path: &[String], prop: Option<&str>, value: Arg) {
     let p = refs(path);
     match prop {
         Some(key) => cfg.set_prop(&p, key, value),
@@ -34,7 +34,7 @@ fn write_arg(cfg: &mut JffConfig, path: &[String], prop: Option<&str>, value: Ar
     }
 }
 
-fn clear(cfg: &mut JffConfig, path: &[String], prop: Option<&str>) {
+pub(crate) fn clear(cfg: &mut JffConfig, path: &[String], prop: Option<&str>) {
     let p = refs(path);
     match prop {
         Some(key) => cfg.remove_prop(&p, key),
@@ -124,15 +124,30 @@ fn to_hex(c: &gtk::gdk::RGBA) -> String {
 
 // builders
 
-/// A free text row. Empty text removes the key.
-fn text_row(title: &str, path: Vec<String>, prop: Option<&'static str>, ctx: &Ctx) -> gtk::Widget {
+/// A free text row. Empty text removes the key. It is written as you type, the file is saved
+/// a moment after you stop, so there is nothing to confirm.
+pub(crate) fn text_row(
+    title: &str,
+    path: Vec<String>,
+    prop: Option<&'static str>,
+    ctx: &Ctx,
+) -> gtk::Widget {
+    text_entry(title, path, prop, ctx).upcast()
+}
+
+/// The same row as an `EntryRow`, for callers that want to add to it.
+pub(crate) fn text_entry(
+    title: &str,
+    path: Vec<String>,
+    prop: Option<&'static str>,
+    ctx: &Ctx,
+) -> adw::EntryRow {
     let row = adw::EntryRow::new();
     row.set_title(title);
-    row.set_show_apply_button(true);
     let current = read_arg(&ctx.cfg.borrow(), &path, prop);
     row.set_text(current.as_ref().and_then(Arg::as_str).unwrap_or(""));
     let ctx = ctx.clone();
-    row.connect_apply(move |r| {
+    row.connect_changed(move |r| {
         let text = r.text();
         let mut cfg = ctx.cfg.borrow_mut();
         if text.is_empty() {
@@ -143,7 +158,7 @@ fn text_row(title: &str, path: Vec<String>, prop: Option<&'static str>, ctx: &Ct
         drop(cfg);
         (ctx.changed)();
     });
-    row.upcast()
+    row
 }
 
 /// `WIDTHxHEIGHT@HZ` as written in the config.

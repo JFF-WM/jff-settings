@@ -45,13 +45,13 @@ pub(crate) fn empty_state(icon: &str, title: &str, description: &str) -> adw::St
 /// A group whose contents get thrown away and rebuilt. It remembers what it added so
 /// `clear` can take it all out again.
 #[derive(Clone)]
-struct Dynamic {
-    group: adw::PreferencesGroup,
+pub(crate) struct Dynamic {
+    pub(crate) group: adw::PreferencesGroup,
     items: Rc<RefCell<Vec<gtk::Widget>>>,
 }
 
 impl Dynamic {
-    fn new(title: &str, description: &str) -> Self {
+    pub(crate) fn new(title: &str, description: &str) -> Self {
         let group = adw::PreferencesGroup::new();
         group.set_title(&gtk::glib::markup_escape_text(title));
         if !description.is_empty() {
@@ -63,12 +63,12 @@ impl Dynamic {
         }
     }
 
-    fn push(&self, widget: &impl IsA<gtk::Widget>) {
+    pub(crate) fn push(&self, widget: &impl IsA<gtk::Widget>) {
         self.group.add(widget);
         self.items.borrow_mut().push(widget.clone().upcast());
     }
 
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         for item in self.items.borrow_mut().drain(..) {
             self.group.remove(&item);
         }
@@ -350,7 +350,13 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
         expander.set_title(&gtk::glib::markup_escape_text(&summary));
         expander.set_subtitle(&format!("Rule {}", i + 1));
         let root = vec![node];
-        for field in pages::container_rule_fields() {
+        for row in crate::rules::match_rows(ctx, &root[0]) {
+            expander.add_row(&row);
+        }
+        for field in pages::container_rule_fields()
+            .into_iter()
+            .filter(|f| f.path.first() != Some(&"match"))
+        {
             expander.add_row(&build_row(&field, &root, ctx, None).0);
         }
         let order_row = adw::ActionRow::new();
@@ -400,118 +406,6 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
 }
 
 // window rules
-
-pub fn rules_page(ctx: &Ctx) -> gtk::Widget {
-    let page = adw::PreferencesPage::new();
-    let list = Dynamic::new(
-        "Window Rules",
-        "The first rule that fits a window applies. Only the first match line of a rule is shown, any others are left alone",
-    );
-    let add_button = flat_button("list-add-symbolic", "Add Rule");
-    {
-        let (ctx, list) = (ctx.clone(), list.clone());
-        add_button.connect_clicked(move |_| add_rule(&list, &ctx));
-    }
-    list.group.set_header_suffix(Some(&add_button));
-    page.add(&list.group);
-    fill_rules(&list, ctx);
-    page.upcast()
-}
-
-fn add_rule(list: &Dynamic, ctx: &Ctx) {
-    ctx.cfg.borrow_mut().add(&[], "window-rule", &[]);
-    (ctx.changed)();
-    let (list, ctx) = (list.clone(), ctx.clone());
-    later(move || fill_rules(&list, &ctx));
-}
-
-fn fill_rules(list: &Dynamic, ctx: &Ctx) {
-    list.clear();
-    let count = ctx.cfg.borrow().count(&[], "window-rule");
-    if count == 0 {
-        let status = empty_state(
-            "window-new-symbolic",
-            "No Window Rules",
-            "Rules open matching windows on a display or workspace, at a size, or floating",
-        );
-        let button = gtk::Button::with_label("Add Rule");
-        button.set_halign(gtk::Align::Center);
-        button.add_css_class("pill");
-        button.add_css_class("suggested-action");
-        {
-            let (list, ctx) = (list.clone(), ctx.clone());
-            button.connect_clicked(move |_| add_rule(&list, &ctx));
-        }
-        status.set_child(Some(&button));
-        list.push(&status);
-        return;
-    }
-    for i in 0..count {
-        let node = format!("window-rule#{i}");
-        let summary = {
-            let cfg = ctx.cfg.borrow();
-            [("app-id", "App ID"), ("title", "Title"), ("tag", "Tag")]
-                .iter()
-                .find_map(
-                    |(key, label)| match cfg.get_prop(&[node.as_str(), "match"], key) {
-                        Some(Arg::Str(s)) => Some(format!("{label}: {s}")),
-                        _ => None,
-                    },
-                )
-                .unwrap_or_else(|| "Any Window".to_owned())
-        };
-        let expander = adw::ExpanderRow::new();
-        expander.set_title(&gtk::glib::markup_escape_text(&summary));
-        expander.set_subtitle(&format!("Rule {}", i + 1));
-        let root = vec![node];
-        for field in pages::rule_fields() {
-            expander.add_row(&build_row(&field, &root, ctx, None).0);
-        }
-        let order_row = adw::ActionRow::new();
-        order_row.set_title("Order and Removal");
-        let up = flat_button("go-up-symbolic", "Move Up");
-        let down = flat_button("go-down-symbolic", "Move Down");
-        let remove = trash_button("Remove This Rule");
-        up.set_sensitive(i > 0);
-        down.set_sensitive(i + 1 < count);
-        let refill = {
-            let (ctx, list) = (ctx.clone(), list.clone());
-            move || {
-                (ctx.changed)();
-                let (ctx, list) = (ctx.clone(), list.clone());
-                later(move || fill_rules(&list, &ctx));
-            }
-        };
-        {
-            let (ctx, refill) = (ctx.clone(), refill.clone());
-            up.connect_clicked(move |_| {
-                ctx.cfg.borrow_mut().swap(&[], "window-rule", i, i - 1);
-                refill();
-            });
-        }
-        {
-            let (ctx, refill) = (ctx.clone(), refill.clone());
-            down.connect_clicked(move |_| {
-                ctx.cfg.borrow_mut().swap(&[], "window-rule", i, i + 1);
-                refill();
-            });
-        }
-        {
-            let ctx = ctx.clone();
-            remove.connect_clicked(move |_| {
-                ctx.cfg
-                    .borrow_mut()
-                    .remove(&[format!("window-rule#{i}").as_str()]);
-                refill();
-            });
-        }
-        order_row.add_suffix(&up);
-        order_row.add_suffix(&down);
-        order_row.add_suffix(&remove);
-        expander.add_row(&order_row);
-        list.push(&expander);
-    }
-}
 
 // keyboard shortcuts
 

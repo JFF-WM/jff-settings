@@ -1,0 +1,709 @@
+//! The Window Rules page.
+//!
+//! A rule is a folded row with a summary of what it does, and in it sections: which windows it
+//! fits, where they open, their size and position, how they look and behave. The app id, title,
+//! tag, display and container are picked from what jff reports through its control socket (the
+//! open windows and the connected displays), and can still be typed.
+//! Every row writes as it is changed, there is nothing to confirm.
+
+use crate::lists::{empty_state, flat_button, later, trash_button, Dynamic};
+use crate::pages::{self, Field};
+use crate::widgets::{build_row, clear, read_arg, text_entry, write_arg};
+use crate::Ctx;
+use adw::prelude::*;
+use gtk4 as gtk;
+use jff_settings_core::{ipc, modes, Arg, JffConfig};
+use libadwaita as adw;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// One thing a picker offers: what gets written, and how it is shown.
+#[derive(Clone)]
+pub(crate) struct Suggestion {
+    pub value: String,
+    pub title: String,
+    pub subtitle: String,
+}
+
+fn suggestion(value: &str, title: &str, subtitle: &str) -> Suggestion {
+    Suggestion {
+        value: value.to_owned(),
+        title: title.to_owned(),
+        subtitle: subtitle.to_owned(),
+    }
+}
+
+/// A button that opens a searchable list. `source` is asked every time it opens, so what jff
+/// reports is fresh, and `on_pick` gets the value of the row that was chosen.
+pub(crate) fn picker_button(
+    icon: &str,
+    tooltip: &str,
+    empty: &str,
+    source: Rc<dyn Fn() -> Vec<Suggestion>>,
+    on_pick: Rc<dyn Fn(&str)>,
+) -> gtk::MenuButton {
+    let popover = gtk::Popover::new();
+    let search = gtk::SearchEntry::new();
+    search.set_placeholder_text(Some("Search"));
+    let list = gtk::ListBox::new();
+    list.set_selection_mode(gtk::SelectionMode::None);
+    list.add_css_class("navigation-sidebar");
+    let placeholder = gtk::Label::new(Some(empty));
+    placeholder.add_css_class("dim-label");
+    placeholder.set_wrap(true);
+    placeholder.set_max_width_chars(34);
+    placeholder.set_margin_top(12);
+    placeholder.set_margin_bottom(12);
+    placeholder.set_margin_start(12);
+    placeholder.set_margin_end(12);
+    list.set_placeholder(Some(&placeholder));
+    let scroller = gtk::ScrolledWindow::new();
+    scroller.set_child(Some(&list));
+    scroller.set_hscrollbar_policy(gtk::PolicyType::Never);
+    scroller.set_min_content_width(360);
+    scroller.set_min_content_height(90);
+    scroller.set_max_content_height(340);
+    scroller.set_propagate_natural_height(true);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    content.set_margin_top(6);
+    content.set_margin_bottom(6);
+    content.set_margin_start(6);
+    content.set_margin_end(6);
+    content.append(&search);
+    content.append(&scroller);
+    popover.set_child(Some(&content));
+
+    let items: Rc<RefCell<Vec<Suggestion>>> = Rc::default();
+    {
+        let (items, search) = (items.clone(), search.clone());
+        list.set_filter_func(move |row| {
+            let query = search.text().to_lowercase();
+            if query.is_empty() {
+                return true;
+            }
+            items
+                .borrow()
+                .get(row.index() as usize)
+                .is_some_and(|s| format!("{} {}", s.title, s.subtitle).to_lowercase().contains(&query))
+        });
+    }
+    {
+        let list = list.clone();
+        search.connect_search_changed(move |_| list.invalidate_filter());
+    }
+    {
+        let (list, items, search) = (list.clone(), items.clone(), search.clone());
+        popover.connect_show(move |_| {
+            search.set_text("");
+            // rows only: the placeholder is a child of the list too and must stay
+            while let Some(row) = list.row_at_index(0) {
+                list.remove(&row);
+            }
+            let found = source();
+            for s in &found {
+                let row = adw::ActionRow::new();
+                row.set_use_markup(false);
+                row.set_title(&s.title);
+                row.set_subtitle(&s.subtitle);
+                row.set_subtitle_lines(1);
+                row.set_activatable(true);
+                list.append(&row);
+            }
+            *items.borrow_mut() = found;
+            search.grab_focus();
+        });
+    }
+    {
+        let (items, popover) = (items.clone(), popover.clone());
+        list.connect_row_activated(move |_, row| {
+            let value = items
+                .borrow()
+                .get(row.index() as usize)
+                .map(|s| s.value.clone());
+            if let Some(value) = value {
+                popover.popdown();
+                on_pick(&value);
+            }
+        });
+    }
+    let button = gtk::MenuButton::new();
+    button.set_icon_name(icon);
+    button.set_tooltip_text(Some(tooltip));
+    button.set_valign(gtk::Align::Center);
+    button.add_css_class("flat");
+    button.set_popover(Some(&popover));
+    button
+}
+
+// what jff and the system can offer
+
+/// The apps that have a window open right now, as jff reports them.
+fn app_suggestions() -> Vec<Suggestion> {
+    let windows = ipc::windows();
+    let mut out: Vec<Suggestion> = Vec::new();
+    for (id, count) in ipc::app_ids(&windows) {
+        let titles: Vec<&str> = windows
+            .iter()
+            .filter(|w| w.app_id == id)
+            .map(|w| w.title.as_str())
+            .filter(|t| !t.is_empty())
+            .take(2)
+            .collect();
+        let subtitle = if titles.is_empty() {
+            format!("{count} window{}", if count == 1 { "" } else { "s" })
+        } else {
+            titles.join(", ")
+        };
+        out.push(suggestion(&id, &id, &subtitle));
+    }
+    out
+}
+
+/// Titles of the open windows, only the ones of `app_id` when there is one.
+fn title_suggestions(app_id: Option<String>) -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = Vec::new();
+    for window in ipc::windows() {
+        if window.title.is_empty() {
+            continue;
+        }
+        if app_id.as_ref().is_some_and(|id| *id != window.app_id) {
+            continue;
+        }
+        if out.iter().any(|s| s.value == window.title) {
+            continue;
+        }
+        out.push(suggestion(&window.title, &window.title, &window.app_id));
+    }
+    out
+}
+
+/// Tags of the open windows, and the ones the rules give.
+fn tag_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = Vec::new();
+    for window in ipc::windows() {
+        if let Some(tag) = window.tag.filter(|t| !t.is_empty()) {
+            if !out.iter().any(|s| s.value == tag) {
+                out.push(suggestion(&tag, &tag, &format!("On a window of {}", window.app_id)));
+            }
+        }
+    }
+    for i in 0..cfg.count(&[], "window-rule") {
+        let node = format!("window-rule#{i}");
+        if let Some(tag) = cfg.get_str(&[node.as_str(), "tag"]).filter(|t| !t.is_empty()) {
+            if !out.iter().any(|s| s.value == tag) {
+                out.push(suggestion(&tag, &tag, "Given by a window rule"));
+            }
+        }
+    }
+    out
+}
+
+/// Names of containers the config knows: templates, container rules, and the rules that open
+/// windows in one.
+fn container_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = Vec::new();
+    let mut add = |name: Option<String>, why: &str| {
+        if let Some(name) = name.filter(|n| !n.is_empty()) {
+            if !out.iter().any(|s| s.value == name) {
+                out.push(suggestion(&name, &name, why));
+            }
+        }
+    };
+    for i in 0..cfg.count(&[], "container-template") {
+        let node = format!("container-template#{i}");
+        let name = match cfg.args(&[node.as_str()]).first() {
+            Some(Arg::Str(name)) => Some(name.clone()),
+            _ => None,
+        };
+        add(name, "A container template");
+    }
+    for i in 0..cfg.count(&[], "container-rule") {
+        let node = format!("container-rule#{i}");
+        add(cfg.get_str(&[node.as_str(), "name"]), "A container rule");
+    }
+    for i in 0..cfg.count(&[], "window-rule") {
+        let node = format!("window-rule#{i}");
+        add(
+            cfg.get_str(&[node.as_str(), "open-in-container"]),
+            "Used by a window rule",
+        );
+    }
+    out
+}
+
+// rows
+
+/// An entry for the `match` property `key` of the rule `node` (`window-rule#2`), with a button
+/// that lists what can be picked.
+fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::EntryRow {
+    let path = vec![node.to_owned(), "match".to_owned()];
+    let row = text_entry(title, path, Some(key), ctx);
+    let source: Rc<dyn Fn() -> Vec<Suggestion>> = match key {
+        "app-id" => Rc::new(app_suggestions),
+        "title" => {
+            let (ctx, node) = (ctx.clone(), node.to_owned());
+            Rc::new(move || {
+                let app = match ctx.cfg.borrow().get_prop(&[node.as_str(), "match"], "app-id") {
+                    Some(Arg::Str(app)) if !app.is_empty() => Some(app),
+                    _ => None,
+                };
+                title_suggestions(app)
+            })
+        }
+        _ => {
+            let ctx = ctx.clone();
+            Rc::new(move || tag_suggestions(&ctx.cfg.borrow()))
+        }
+    };
+    let (tooltip, empty) = match key {
+        "app-id" => (
+            "Pick an App",
+            "No open windows to pick from. Open the app first, or type its app id",
+        ),
+        "title" => (
+            "Pick a Window Title",
+            "No open window to take a title from. Open the app first, or type it",
+        ),
+        _ => ("Pick a Tag", "No tags yet. Type one, or give a window a tag with a rule"),
+    };
+    let target = row.clone();
+    let button = picker_button(
+        "view-list-symbolic",
+        tooltip,
+        empty,
+        source,
+        Rc::new(move |value: &str| target.set_text(value)),
+    );
+    row.add_suffix(&button);
+    row
+}
+
+/// The app, title and tag rows of a rule. Container rules use them too.
+pub(crate) fn match_rows(ctx: &Ctx, node: &str) -> Vec<gtk::Widget> {
+    vec![
+        match_entry(ctx, node, "app-id", "App").upcast(),
+        match_entry(ctx, node, "title", "Title Contains").upcast(),
+        match_entry(ctx, node, "tag", "Tag").upcast(),
+    ]
+}
+
+/// `open-on-output`: Default, the display with the pointer, and every display jff knows.
+fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
+    let path: Vec<String> = root
+        .iter()
+        .cloned()
+        .chain(["open-on-output".to_owned()])
+        .collect();
+    let mut items: Vec<(Option<String>, String)> = vec![
+        (None, "Default".to_owned()),
+        (Some("pointer".to_owned()), "Display With the Pointer".to_owned()),
+    ];
+    let mut add = |name: &str, label: String| {
+        if !items.iter().any(|(v, _)| v.as_deref() == Some(name)) {
+            items.push((Some(name.to_owned()), label));
+        }
+    };
+    for output in ipc::outputs() {
+        let label = if output.width > 0 {
+            format!("{} ({} × {})", output.name, output.width, output.height)
+        } else {
+            output.name.clone()
+        };
+        add(&output.name, label);
+    }
+    for display in modes::list() {
+        let label = if display.description.is_empty() {
+            display.name.clone()
+        } else {
+            format!("{} ({})", display.name, display.description)
+        };
+        add(&display.name, label);
+    }
+    {
+        let cfg = ctx.cfg.borrow();
+        for i in 0..cfg.count(&["outputs"], "output") {
+            let key = format!("output#{i}");
+            if let Some(Arg::Str(name)) = cfg.args(&["outputs", key.as_str()]).first() {
+                add(name, name.clone());
+            }
+        }
+    }
+    let current = read_arg(&ctx.cfg.borrow(), &path, None)
+        .and_then(|a| a.as_str().map(str::to_owned))
+        .filter(|v| !v.is_empty());
+    let selected = match &current {
+        None => 0,
+        Some(value) => match items.iter().position(|(v, _)| v.as_deref() == Some(value)) {
+            Some(i) => i,
+            None => {
+                items.push((Some(value.clone()), format!("{value} (not connected)")));
+                items.len() - 1
+            }
+        },
+    };
+    let row = adw::ComboRow::new();
+    row.set_use_markup(false);
+    row.set_title("Display");
+    row.set_subtitle("Where the window shows up");
+    let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
+    row.set_model(Some(&gtk::StringList::new(&labels)));
+    row.set_selected(selected as u32);
+    let ctx = ctx.clone();
+    row.connect_selected_notify(move |r| {
+        let Some((value, _)) = items.get(r.selected() as usize) else {
+            return;
+        };
+        {
+            let mut cfg = ctx.cfg.borrow_mut();
+            match value {
+                None => clear(&mut cfg, &path, None),
+                Some(v) => write_arg(&mut cfg, &path, None, Arg::Str(v.clone())),
+            }
+        }
+        (ctx.changed)();
+    });
+    row.upcast()
+}
+
+/// `open-in-container`: an entry that offers the container names the config has.
+fn container_row(ctx: &Ctx, root: &[String], title: &str) -> gtk::Widget {
+    let path: Vec<String> = root
+        .iter()
+        .cloned()
+        .chain(["open-in-container".to_owned()])
+        .collect();
+    let row = text_entry(title, path, None, ctx);
+    let source: Rc<dyn Fn() -> Vec<Suggestion>> = {
+        let ctx = ctx.clone();
+        Rc::new(move || container_suggestions(&ctx.cfg.borrow()))
+    };
+    let target = row.clone();
+    row.add_suffix(&picker_button(
+        "view-list-symbolic",
+        "Pick a Container",
+        "No containers yet. Type a name, the window starts a container with it. Needs Tiling Containers",
+        source,
+        Rc::new(move |value: &str| target.set_text(value)),
+    ));
+    row.upcast()
+}
+
+fn field_row(field: &Field, root: &[String], ctx: &Ctx) -> gtk::Widget {
+    match (field.path, field.prop) {
+        (["match"], Some(key)) if matches!(key, "app-id" | "title" | "tag") => {
+            let key: &'static str = match key {
+                "app-id" => "app-id",
+                "title" => "title",
+                _ => "tag",
+            };
+            match_entry(ctx, &root[0], key, field.title).upcast()
+        }
+        (["open-on-output"], None) => display_row(ctx, root),
+        (["open-in-container"], None) => container_row(ctx, root, field.title),
+        _ => build_row(field, root, ctx, None).0,
+    }
+}
+
+// summaries
+
+fn pretty_flag(cfg: &JffConfig, node: &str, key: &str) -> bool {
+    cfg.has(&[node, key]) && cfg.flag(&[node, key], false)
+}
+
+/// What the rule fits, and what it does, for the folded row.
+fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
+    let prop = |key: &str| match cfg.get_prop(&[node, "match"], key) {
+        Some(Arg::Str(s)) if !s.is_empty() => Some(s),
+        _ => None,
+    };
+    let mut who: Vec<String> = Vec::new();
+    if let Some(app) = prop("app-id") {
+        who.push(app);
+    }
+    if let Some(title) = prop("title") {
+        who.push(format!("title has “{title}”"));
+    }
+    if let Some(tag) = prop("tag") {
+        who.push(format!("tagged {tag}"));
+    }
+    if matches!(cfg.get_prop(&[node, "match"], "dialog"), Some(Arg::Bool(true))) {
+        who.push("dialogs".to_owned());
+    }
+    if matches!(cfg.get_prop(&[node, "match"], "restored"), Some(Arg::Bool(true))) {
+        who.push("restored windows".to_owned());
+    }
+    let title = if who.is_empty() {
+        "Every Window".to_owned()
+    } else {
+        who.join(", ")
+    };
+
+    let mut does: Vec<String> = Vec::new();
+    match cfg.get_str(&[node, "open-on-output"]).as_deref() {
+        Some("pointer") => does.push("on the pointer's display".to_owned()),
+        Some(name) if !name.is_empty() => does.push(format!("on {name}")),
+        _ => {}
+    }
+    if let Some(n) = cfg.get_int(&[node, "open-workspace"]) {
+        does.push(format!("workspace {n}"));
+    }
+    if let Some(name) = cfg.get_str(&[node, "open-in-container"]).filter(|n| !n.is_empty()) {
+        does.push(format!("container {name}"));
+    }
+    if cfg.has(&[node, "open-maximized"]) {
+        does.push(if cfg.flag(&[node, "open-maximized"], true) {
+            "maximized".to_owned()
+        } else {
+            "not maximized".to_owned()
+        });
+    }
+    if let [Arg::Int(w), Arg::Int(h)] = cfg.args(&[node, "open-size"]).as_slice() {
+        does.push(format!("{w} × {h}"));
+    }
+    if let [Arg::Int(x), Arg::Int(y)] = cfg.args(&[node, "open-position"]).as_slice() {
+        does.push(format!("at {x}, {y}"));
+    }
+    for (key, text) in [
+        ("open-centered", "centered"),
+        ("floating", "floating"),
+        ("always-on-top", "always on top"),
+        ("sticky", "on every workspace"),
+    ] {
+        if pretty_flag(cfg, node, key) {
+            does.push(text.to_owned());
+        }
+    }
+    if let Some(opacity) = cfg.get_float(&[node, "opacity"]) {
+        does.push(format!("{}% opaque", (opacity * 100.0).round() as i64));
+    }
+    if let Some(kind) = cfg.get_str(&[node, "content-type"]) {
+        does.push(format!("content: {kind}"));
+    }
+    if let Some(tag) = cfg.get_str(&[node, "tag"]).filter(|t| !t.is_empty()) {
+        does.push(format!("tag {tag}"));
+    }
+    if let Some(n) = cfg.get_int(&[node, "sdr-white"]) {
+        does.push(format!("SDR white {n}"));
+    }
+    if cfg.has(&[node, "sdr"]) && cfg.flag(&[node, "sdr"], true) {
+        does.push("read as sRGB".to_owned());
+    }
+    let subtitle = if does.is_empty() {
+        "Does nothing yet".to_owned()
+    } else {
+        let mut text = does.join(" · ");
+        if let Some(first) = text.get(..1) {
+            text = format!("{}{}", first.to_uppercase(), &text[1..]);
+        }
+        text
+    };
+    (title, subtitle)
+}
+
+/// What jff refuses in this combination, the same checks it makes when it loads the file.
+fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
+    let floating = pretty_flag(cfg, node, "floating");
+    let maximized = cfg.has(&[node, "open-maximized"]) && cfg.flag(&[node, "open-maximized"], true);
+    let container = cfg
+        .get_str(&[node, "open-in-container"])
+        .is_some_and(|n| !n.trim().is_empty());
+    let position = cfg.has(&[node, "open-position"]);
+    let centered = pretty_flag(cfg, node, "open-centered");
+    if floating && maximized {
+        return Some("Floating and Open Maximized ask for opposite things".to_owned());
+    }
+    if floating && container {
+        return Some("Floating and Open in Container ask for opposite things".to_owned());
+    }
+    if position && centered {
+        return Some("Open Position and Open Centered both say where the window goes".to_owned());
+    }
+    if (position || centered) && maximized {
+        return Some("A position or centering makes the window float, Open Maximized asks for the opposite".to_owned());
+    }
+    if (position || centered) && container {
+        return Some("A container places the window, so it can't have a position or be centered".to_owned());
+    }
+    None
+}
+
+struct RuleRow {
+    expander: adw::ExpanderRow,
+    conflict: adw::ActionRow,
+    node: String,
+}
+
+fn refresh_rows(rows: &RefCell<Vec<RuleRow>>, cfg: &RefCell<JffConfig>) {
+    let cfg = cfg.borrow();
+    for row in rows.borrow().iter() {
+        let (title, subtitle) = summary(&cfg, &row.node);
+        row.expander.set_title(&title);
+        row.expander.set_subtitle(&subtitle);
+        match conflict(&cfg, &row.node) {
+            Some(text) => {
+                row.conflict.set_subtitle(&text);
+                row.conflict.set_visible(true);
+            }
+            None => row.conflict.set_visible(false),
+        }
+    }
+}
+
+// the page
+
+pub fn rules_page(base: &Ctx) -> gtk::Widget {
+    // every edit also brings the folded rows up to date
+    let live: Rc<RefCell<Vec<RuleRow>>> = Rc::default();
+    let ctx = Ctx {
+        cfg: base.cfg.clone(),
+        toast: base.toast.clone(),
+        changed: {
+            let (changed, live, cfg) = (base.changed.clone(), live.clone(), base.cfg.clone());
+            Rc::new(move || {
+                changed();
+                refresh_rows(&live, &cfg);
+            })
+        },
+    };
+
+    let page = adw::PreferencesPage::new();
+    let list = Dynamic::new(
+        "Window Rules",
+        "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list",
+    );
+
+    let add_button = picker_button(
+        "list-add-symbolic",
+        "Add a Rule",
+        "",
+        Rc::new(|| {
+            let mut all = vec![suggestion("", "Empty Rule", "Start from nothing")];
+            all.extend(app_suggestions());
+            all
+        }),
+        {
+            let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
+            Rc::new(move |value: &str| add_rule(&list, &ctx, &live, value))
+        },
+    );
+    list.group.set_header_suffix(Some(&add_button));
+    page.add(&list.group);
+    fill_rules(&list, &ctx, &live);
+    page.upcast()
+}
+
+fn add_rule(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, app_id: &str) {
+    let index = ctx.cfg.borrow_mut().add(&[], "window-rule", &[]);
+    if !app_id.is_empty() {
+        let node = format!("window-rule#{index}");
+        ctx.cfg
+            .borrow_mut()
+            .set_prop(&[node.as_str(), "match"], "app-id", Arg::Str(app_id.to_owned()));
+    }
+    (ctx.changed)();
+    let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
+    later(move || fill_rules(&list, &ctx, &live));
+}
+
+fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
+    list.clear();
+    live.borrow_mut().clear();
+    let count = ctx.cfg.borrow().count(&[], "window-rule");
+    if count == 0 {
+        let status = empty_state(
+            "window-new-symbolic",
+            "No Window Rules",
+            "A rule decides where a window opens, how big it is, or how it behaves, for the windows it fits",
+        );
+        let button = gtk::Button::with_label("Add a Rule");
+        button.set_halign(gtk::Align::Center);
+        button.add_css_class("pill");
+        button.add_css_class("suggested-action");
+        {
+            let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
+            button.connect_clicked(move |_| add_rule(&list, &ctx, &live, ""));
+        }
+        status.set_child(Some(&button));
+        list.push(&status);
+        return;
+    }
+    for i in 0..count {
+        let node = format!("window-rule#{i}");
+        let expander = adw::ExpanderRow::new();
+        expander.set_use_markup(false);
+        expander.add_prefix(&gtk::Image::from_icon_name("window-new-symbolic"));
+
+        let conflict_row = adw::ActionRow::new();
+        conflict_row.set_use_markup(false);
+        conflict_row.set_title("These Settings Conflict");
+        conflict_row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+        conflict_row.add_css_class("error");
+        conflict_row.set_visible(false);
+        expander.add_row(&conflict_row);
+
+        let root = vec![node.clone()];
+        for section in pages::rule_sections() {
+            let part = adw::ExpanderRow::new();
+            part.set_use_markup(false);
+            part.set_title(section.title);
+            part.set_subtitle(section.subtitle);
+            part.set_expanded(section.open);
+            for field in &section.fields {
+                part.add_row(&field_row(field, &root, ctx));
+            }
+            expander.add_row(&part);
+        }
+
+        let order_row = adw::ActionRow::new();
+        order_row.set_title("Order and Removal");
+        order_row.set_subtitle("A window gets the first rule that fits it");
+        let up = flat_button("go-up-symbolic", "Move Up");
+        let down = flat_button("go-down-symbolic", "Move Down");
+        let remove = trash_button("Remove This Rule");
+        up.set_sensitive(i > 0);
+        down.set_sensitive(i + 1 < count);
+        let refill = {
+            let (ctx, list, live) = (ctx.clone(), list.clone(), live.clone());
+            move || {
+                (ctx.changed)();
+                let (ctx, list, live) = (ctx.clone(), list.clone(), live.clone());
+                later(move || fill_rules(&list, &ctx, &live));
+            }
+        };
+        {
+            let (ctx, refill) = (ctx.clone(), refill.clone());
+            up.connect_clicked(move |_| {
+                ctx.cfg.borrow_mut().swap(&[], "window-rule", i, i - 1);
+                refill();
+            });
+        }
+        {
+            let (ctx, refill) = (ctx.clone(), refill.clone());
+            down.connect_clicked(move |_| {
+                ctx.cfg.borrow_mut().swap(&[], "window-rule", i, i + 1);
+                refill();
+            });
+        }
+        {
+            let ctx = ctx.clone();
+            remove.connect_clicked(move |_| {
+                ctx.cfg
+                    .borrow_mut()
+                    .remove(&[format!("window-rule#{i}").as_str()]);
+                refill();
+            });
+        }
+        order_row.add_suffix(&up);
+        order_row.add_suffix(&down);
+        order_row.add_suffix(&remove);
+        expander.add_row(&order_row);
+
+        live.borrow_mut().push(RuleRow {
+            expander: expander.clone(),
+            conflict: conflict_row,
+            node,
+        });
+        list.push(&expander);
+    }
+    refresh_rows(live, &ctx.cfg);
+}

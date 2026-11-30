@@ -208,7 +208,7 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "rules",
             title: "Window Rules",
-            keywords: "match app id title tag dialog floating size workspace open",
+            keywords: "match app id title tag dialog floating size workspace open display monitor output position centered opacity sticky always on top content type game video container",
             body: Body::Rules,
         },
         Page {
@@ -1461,113 +1461,183 @@ pub fn output_groups() -> Vec<Group> {
     ]
 }
 
-/// Rows for one `window-rule { }`, relative to that node. Only the first `match` line gets
-/// edited, a rule with several keeps the rest untouched.
-pub fn rule_fields() -> Vec<Field> {
+/// A part of one `window-rule { }`, shown as a folded section of the rule.
+pub struct RuleSection {
+    pub title: &'static str,
+    pub subtitle: &'static str,
+    /// Starts unfolded.
+    pub open: bool,
+    pub fields: Vec<Field>,
+}
+
+/// The rows of one `window-rule { }`, relative to that node, in sections. Only the first
+/// `match` line gets edited, a rule with several keeps the rest untouched. rules.rs gives the
+/// app id, title, tag, display and container rows their pickers, the others are plain rows.
+pub fn rule_sections() -> Vec<RuleSection> {
+    const CONTENT: &[(&str, &str)] = &[
+        ("game", "Game"),
+        ("video", "Video"),
+        ("photo", "Photo"),
+        ("none", "Ignore What the App Says"),
+    ];
     vec![
-        field(&["match"], "Match App ID", "", Kind::Text).prop("app-id"),
-        field(&["match"], "Match Title", "", Kind::Text).prop("title"),
-        field(&["match"], "Match Tag", "", Kind::Text).prop("tag"),
-        field(&["match"], "Match Dialogs", "", Kind::Tri { unset: "Any" }).prop("dialog"),
-        field(
-            &["match"],
-            "Match Restored Windows",
-            "",
-            Kind::Tri { unset: "Any" },
-        )
-        .prop("restored"),
-        text(&["open-on-output"], "Open on Display, a name or pointer"),
-        int(&["open-workspace"], "Open on Workspace", "", 1, 64, 1).optional(),
-        field(
-            &["open-maximized"],
-            "Open Maximized",
-            "",
-            Kind::Tri { unset: "Default" },
-        ),
-        field(
-            &["open-size"],
-            "Open Size",
-            "Width and height",
-            Kind::Pair {
-                min: 1,
-                max: 16_384,
-                default: (800, 600),
-            },
-        ),
-        field(
-            &["open-position"],
-            "Open Position",
-            "Top-left corner from the top left of its display. The window floats",
-            Kind::Pair {
-                min: 0,
-                max: 16_384,
-                default: (0, 0),
-            },
-        ),
-        flag(
-            &["open-centered"],
-            "Open Centered",
-            "The middle of its display. The window floats",
-            false,
-        ),
-        float(
-            &["opacity"],
-            "Opacity",
-            "How opaque the window is drawn, from 0 (invisible) to 1. Set when the window opens",
-            (0.0, 1.0, 0.05, 2),
-            1.0,
-        )
-        .optional(),
-        text(&["tag"], "Give the Window a Tag"),
-        text(
-            &["open-in-container"],
-            "Open in Container, Needs Tiling Containers",
-        ),
-        int(
-            &["sdr-white"],
-            "SDR White",
-            "Brightness of this window's SDR white on an HDR display, in cd/m², instead of the display's",
-            10,
-            1000,
-            300,
-        )
-        .optional(),
-        field(
-            &["sdr"],
-            "Read as sRGB",
-            "Shows the window as plain sRGB whatever its client tagged it. Only used on an HDR display",
-            Kind::Tri { unset: "Default" },
-        ),
-        flag(
-            &["floating"],
-            "Floating",
-            "Keep the window at its own size",
-            false,
-        ),
-        flag(
-            &["always-on-top"],
-            "Always on Top",
-            "Stays above the other windows, even a fullscreen one",
-            false,
-        ),
-        flag(
-            &["sticky"],
-            "On Every Workspace",
-            "Shown on every workspace of its display",
-            false,
-        ),
-        pick(
-            &["content-type"],
-            "Content Type",
-            "What the window shows, whatever its client says",
-            &[
-                ("game", "Game"),
-                ("video", "Video"),
-                ("photo", "Photo"),
-                ("none", "Ignore the Client"),
+        RuleSection {
+            title: "Which Windows",
+            subtitle: "Every line has to fit. With none, the rule fits every window",
+            open: true,
+            fields: vec![
+                field(&["match"], "App", "Pick one of the open windows, or type its app id", Kind::Text)
+                    .prop("app-id"),
+                field(
+                    &["match"],
+                    "Title Contains",
+                    "A window whose title has this text in it",
+                    Kind::Text,
+                )
+                .prop("title"),
+                field(
+                    &["match"],
+                    "Tag",
+                    "The tag an app set, or one a rule gave the window",
+                    Kind::Text,
+                )
+                .prop("tag"),
+                field(
+                    &["match"],
+                    "Dialogs",
+                    "Whether the window is a dialog of another window",
+                    Kind::Tri { unset: "Any Window" },
+                )
+                .prop("dialog"),
+                field(
+                    &["match"],
+                    "Restored Windows",
+                    "Whether the window was put back by Restore Apps",
+                    Kind::Tri { unset: "Any Window" },
+                )
+                .prop("restored"),
             ],
-            "Default",
-        ),
+        },
+        RuleSection {
+            title: "Where It Opens",
+            subtitle: "Display, workspace and container",
+            open: false,
+            fields: vec![
+                text(&["open-on-output"], "Display"),
+                int(
+                    &["open-workspace"],
+                    "Workspace",
+                    "The workspace of that display the window opens on",
+                    1,
+                    64,
+                    1,
+                )
+                .optional(),
+                text(&["open-in-container"], "Open in Container"),
+            ],
+        },
+        RuleSection {
+            title: "Size and Position",
+            subtitle: "How big the window is and where",
+            open: false,
+            fields: vec![
+                field(
+                    &["open-maximized"],
+                    "Open Maximized",
+                    "",
+                    Kind::Tri { unset: "Default" },
+                ),
+                field(
+                    &["open-size"],
+                    "Open Size",
+                    "Width and height in pixels",
+                    Kind::Pair {
+                        min: 1,
+                        max: 16_384,
+                        default: (800, 600),
+                    },
+                ),
+                field(
+                    &["open-position"],
+                    "Open Position",
+                    "From the top left of its display, the window floats",
+                    Kind::Pair {
+                        min: 0,
+                        max: 16_384,
+                        default: (0, 0),
+                    },
+                ),
+                flag(
+                    &["open-centered"],
+                    "Open Centered",
+                    "In the middle of its display, the window floats",
+                    false,
+                ),
+                flag(
+                    &["floating"],
+                    "Floating",
+                    "The window keeps its own size instead of tiling",
+                    false,
+                ),
+            ],
+        },
+        RuleSection {
+            title: "Appearance and Behavior",
+            subtitle: "Set when the window opens",
+            open: false,
+            fields: vec![
+                float(
+                    &["opacity"],
+                    "Opacity",
+                    "From 0 (invisible) to 1. Its blur stays as strong as it is",
+                    (0.0, 1.0, 0.05, 2),
+                    1.0,
+                )
+                .optional(),
+                flag(
+                    &["always-on-top"],
+                    "Always on Top",
+                    "Stays above the other windows, even a fullscreen one",
+                    false,
+                ),
+                flag(
+                    &["sticky"],
+                    "On Every Workspace",
+                    "Shown on every workspace of its display",
+                    false,
+                ),
+                pick(
+                    &["content-type"],
+                    "Content Type",
+                    "Lets a monitor that supports it pick a game, video or photo mode, which X11 and Proton windows can't ask for",
+                    CONTENT,
+                    "Whatever the App Says",
+                ),
+                text(&["tag"], "Give the Window a Tag"),
+            ],
+        },
+        RuleSection {
+            title: "HDR",
+            subtitle: "Only on a display with HDR on",
+            open: false,
+            fields: vec![
+                int(
+                    &["sdr-white"],
+                    "SDR White",
+                    "Brightness of this window's SDR white, in cd/m². A game can be brighter than the desktop",
+                    10,
+                    1000,
+                    300,
+                )
+                .optional(),
+                field(
+                    &["sdr"],
+                    "Read as sRGB",
+                    "Shows the window as plain sRGB whatever color its app tagged it with",
+                    Kind::Tri { unset: "Default" },
+                ),
+            ],
+        },
     ]
 }
 

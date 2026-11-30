@@ -1,6 +1,7 @@
 mod displays;
 mod lists;
 mod pages;
+mod rules;
 mod widgets;
 
 use adw::prelude::*;
@@ -120,6 +121,60 @@ fn main() -> gtk::glib::ExitCode {
     app.run()
 }
 
+/// The first lines of an error in the banner, in one line.
+fn show_error(banner: &adw::Banner, text: &str) {
+    let short: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).take(3).collect();
+    banner.set_title(&short.join(" · "));
+    banner.set_revealed(true);
+}
+
+/// Asks whether to split a single config.kdl into the files of `cfg/`. `jff-settings` works on a
+/// single file too, so "Not Now" and "Keep One File" lose nothing.
+fn offer_split(
+    window: &adw::ApplicationWindow,
+    cfg: Rc<RefCell<JffConfig>>,
+    toast: Rc<dyn Fn(String)>,
+    banner: adw::Banner,
+) {
+    if !cfg.borrow().can_split() {
+        toast("The config is already split into several files, or there is nothing in it yet".to_owned());
+        return;
+    }
+    let dialog = adw::MessageDialog::new(
+        Some(window),
+        Some("Split the Configuration Into Several Files?"),
+        Some(
+            "Every kind of setting gets a file of its own in the cfg folder next to config.kdl: \
+             rules.kdl, keybinds.kdl, display.kdl and so on. config.kdl then only says include for \
+             each of them. jff behaves the same, and jff-settings writes each new setting to the \
+             file made for it.\n\nA copy of your current file is kept as config.kdl.pre-split.bak.",
+        ),
+    );
+    dialog.add_responses(&[
+        ("later", "Not Now"),
+        ("never", "Keep One File"),
+        ("split", "Split Into Files"),
+    ]);
+    dialog.set_response_appearance("split", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("split"));
+    dialog.set_close_response("later");
+    dialog.connect_response(None, move |_, response| match response {
+        "split" => {
+            let result = cfg.borrow_mut().migrate_to_split();
+            match result {
+                Ok(files) => {
+                    banner.set_revealed(false);
+                    toast(format!("Split into {} files in the cfg folder", files.len()));
+                }
+                Err(e) => show_error(&banner, &format!("Couldn't split the config: {e}")),
+            }
+        }
+        "never" => cfg.borrow().decline_split(),
+        _ => {}
+    });
+    dialog.present();
+}
+
 fn build_ui(app: &adw::Application) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -147,6 +202,9 @@ fn build_ui(app: &adw::Application) {
     };
 
     let banner = adw::Banner::new("");
+    banner.set_use_markup(false);
+    banner.set_button_label(Some("Dismiss"));
+    banner.connect_button_clicked(|b| b.set_revealed(false));
     if cfg.is_new() {
         banner.set_title(&format!(
             "No config yet. The first change creates {}",
@@ -175,7 +233,6 @@ fn build_ui(app: &adw::Application) {
     let pending: Rc<RefCell<Option<gtk::glib::SourceId>>> = Rc::new(RefCell::new(None));
     let save_now: Rc<dyn Fn()> = {
         let cfg = cfg.clone();
-        let toasts = toasts.clone();
         let banner = banner.clone();
         let (applied, applied_count) = (applied.clone(), applied_count.clone());
         Rc::new(move || {
@@ -198,9 +255,8 @@ fn build_ui(app: &adw::Application) {
                     );
                 }
                 Err(e) => {
-                    let toast = adw::Toast::new(&format!("Not applied: {e}"));
-                    toast.set_timeout(8);
-                    toasts.add_toast(toast);
+                    // a banner stays until the next good save: a toast is gone before it is read
+                    show_error(&banner, &format!("Not applied, jff refused the config: {e}"));
                 }
             }
         })
@@ -252,7 +308,7 @@ fn build_ui(app: &adw::Application) {
                 prefs.upcast()
             }
             Body::Outputs(extra) => displays::page(extra, &ctx),
-            Body::Rules => lists::rules_page(&ctx),
+            Body::Rules => rules::rules_page(&ctx),
             Body::Binds => lists::binds_page(&ctx),
             Body::Pointer => lists::pointer_page(&ctx),
             Body::Containers => lists::containers_page(&ctx),
@@ -286,7 +342,7 @@ fn build_ui(app: &adw::Application) {
         badge_icon.set_vexpand(false);
         badge_icon.set_halign(gtk::Align::Center);
         badge_icon.set_valign(gtk::Align::Center);
-        // a CenterBox puts the icon in the exact middle, a plain Box would pack it to the left
+        // a CenterBox puts the icon in the exact middle; a plain Box would pack it to the left
         badge_box.set_center_widget(Some(&badge_icon));
         row.append(&badge_box);
         row.append(
@@ -365,6 +421,7 @@ fn build_ui(app: &adw::Application) {
 
     let menu = gtk::gio::Menu::new();
     menu.append(Some("Open Config File"), Some("win.open-config"));
+    menu.append(Some("Split Config Into Files…"), Some("win.split-config"));
     menu.append(Some("About jff Settings"), Some("win.about"));
     menu.append(Some("Quit"), Some("app.quit"));
     let menu_button = gtk::MenuButton::builder()
@@ -508,6 +565,18 @@ fn build_ui(app: &adw::Application) {
     }
     window.add_action(&open_action);
 
+    let split_action = gtk::gio::SimpleAction::new("split-config", None);
+    {
+        let window = window.downgrade();
+        let (cfg, toast, banner) = (cfg.clone(), ctx.toast.clone(), banner.clone());
+        split_action.connect_activate(move |_, _| {
+            if let Some(window) = window.upgrade() {
+                offer_split(&window, cfg.clone(), toast.clone(), banner.clone());
+            }
+        });
+    }
+    window.add_action(&split_action);
+
     window.set_content(Some(&split));
     // don't lose an edit that is still waiting for its save
     window.connect_close_request(move |_| {
@@ -518,4 +587,10 @@ fn build_ui(app: &adw::Application) {
         gtk::glib::Propagation::Proceed
     });
     window.present();
+
+    // a config that is one file gets offered the split once, after the window is up
+    if cfg.borrow().can_split() && !cfg.borrow().split_declined() {
+        let (window, cfg, toast, banner) = (window.clone(), cfg.clone(), ctx.toast.clone(), banner.clone());
+        gtk::glib::idle_add_local_once(move || offer_split(&window, cfg, toast, banner));
+    }
 }

@@ -89,7 +89,9 @@ fn find_output(cfg: &JffConfig, name: &str) -> Option<Vec<String>> {
     (0..count).find_map(|i| {
         let key = format!("output#{i}");
         match cfg.args(&["outputs", key.as_str()]).first() {
-            Some(Arg::Str(found)) if found == name => Some(vec!["outputs".to_owned(), key]),
+            Some(Arg::Str(found)) if found == name => {
+                Some(vec!["outputs".to_owned(), key])
+            }
             _ => None,
         }
     })
@@ -106,6 +108,31 @@ fn ensure_output(cfg: &mut JffConfig, name: &str) -> Vec<String> {
 
 fn escape(text: &str) -> String {
     gtk::glib::markup_escape_text(text).to_string()
+}
+
+/// Writes what `wlr-randr` reports for a display into its block (made first if there is none), so
+/// adding a display to the config changes nothing about how it looks right now.
+fn adopt(cfg: &mut JffConfig, d: &modes::Display) -> Vec<String> {
+    let root = ensure_output(cfg, &d.name);
+    if let Some((x, y)) = d.position {
+        cfg.set_args(&refs(&sub(&root, "position")), &[Arg::Int(x), Arg::Int(y)]);
+    }
+    if let Some(m) = d.current() {
+        cfg.set_str(
+            &refs(&sub(&root, "mode")),
+            &format!("{}x{}@{}", m.width, m.height, m.refresh),
+        );
+    }
+    if d.scale > 0.0 && (d.scale - 1.0).abs() > 1e-6 {
+        cfg.set_float(&refs(&sub(&root, "scale")), d.scale);
+    }
+    if !d.transform.is_empty() && d.transform != "normal" {
+        cfg.set_str(&refs(&sub(&root, "transform")), &d.transform);
+    }
+    if !d.enabled {
+        cfg.set_presence(&refs(&sub(&root, "off")), true);
+    }
+    root
 }
 
 /// Moves a rectangle so its edges meet those of the others when they are close.
@@ -267,6 +294,34 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
     add_group.set_description(Some(
         "For a display that isn't connected right now, like one on a dock",
     ));
+    // displays wlr-randr lists that have no block in the config yet
+    let found = adw::ActionRow::new();
+    found.set_title("Add a Connected Display");
+    found.set_subtitle("Writes what it is doing right now, so nothing changes");
+    let found_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    found_list.set_margin_top(6);
+    found_list.set_margin_bottom(6);
+    found_list.set_margin_start(6);
+    found_list.set_margin_end(6);
+    let found_popover = gtk::Popover::new();
+    found_popover.set_child(Some(&found_list));
+    {
+        let (weak, list) = (Rc::downgrade(&ui), found_list.clone());
+        // asks wlr-randr again every time it opens, so a display plugged in a moment ago is there
+        found_popover.connect_show(move |popover| {
+            if let Some(ui) = weak.upgrade() {
+                ui.fill_addable(&list, popover);
+            }
+        });
+    }
+    let found_button = gtk::MenuButton::new();
+    found_button.set_label("Add…");
+    found_button.set_valign(gtk::Align::Center);
+    found_button.add_css_class("suggested-action");
+    found_button.set_popover(Some(&found_popover));
+    found.add_suffix(&found_button);
+    add_group.add(&found);
+
     let add = lists::entry("Connector Name, for example DP-2");
     {
         let weak = Rc::downgrade(&ui);
@@ -306,18 +361,70 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
 impl Ui {
     /// Connected displays first, then blocks of the config that name something else.
     fn names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self
-            .screens
-            .borrow()
-            .iter()
-            .map(|d| d.name.clone())
-            .collect();
+        let mut names: Vec<String> = self.screens.borrow().iter().map(|d| d.name.clone()).collect();
         for name in configured_names(&self.ctx.cfg.borrow()) {
             if !names.contains(&name) {
                 names.push(name);
             }
         }
         names
+    }
+
+    /// Fills the popover with the connected displays that have no block in the config.
+    fn fill_addable(self: &Rc<Self>, list: &gtk::Box, popover: &gtk::Popover) {
+        *self.screens.borrow_mut() = modes::list();
+        while let Some(child) = list.first_child() {
+            list.remove(&child);
+        }
+        let missing: Vec<modes::Display> = {
+            let cfg = self.ctx.cfg.borrow();
+            self.screens
+                .borrow()
+                .iter()
+                .filter(|d| find_output(&cfg, &d.name).is_none())
+                .cloned()
+                .collect()
+        };
+        if missing.is_empty() {
+            let text = if self.screens.borrow().is_empty() {
+                "wlr-randr didn't list any display"
+            } else {
+                "Every connected display is already in the config"
+            };
+            let label = gtk::Label::new(Some(text));
+            label.add_css_class("dim-label");
+            label.set_margin_top(6);
+            label.set_margin_bottom(6);
+            label.set_margin_start(6);
+            label.set_margin_end(6);
+            list.append(&label);
+            return;
+        }
+        for d in missing {
+            let button = gtk::Button::new();
+            button.add_css_class("flat");
+            let text = if d.description.is_empty() {
+                d.name.clone()
+            } else {
+                format!("{}\n{}", d.name, d.description)
+            };
+            let label = gtk::Label::new(Some(&text));
+            label.set_xalign(0.0);
+            button.set_child(Some(&label));
+            let (weak, popover) = (Rc::downgrade(self), popover.clone());
+            button.connect_clicked(move |_| {
+                popover.popdown();
+                let Some(ui) = weak.upgrade() else { return };
+                {
+                    let mut cfg = ui.ctx.cfg.borrow_mut();
+                    adopt(&mut cfg, &d);
+                }
+                *ui.selected.borrow_mut() = d.name.clone();
+                (ui.ctx.changed)();
+                lists::later(move || ui.rebuild_all());
+            });
+            list.append(&button);
+        }
     }
 
     fn rebuild_all(self: &Rc<Self>) {
@@ -409,7 +516,10 @@ impl Ui {
         for name in names {
             let detected = screens.iter().find(|d| d.name == name);
             let root = find_output(&cfg, &name);
-            let read = |key: &str| root.as_ref().map(|r| sub(r, key));
+            let read = |key: &str| {
+                root.as_ref()
+                    .map(|r| sub(r, key))
+            };
             let cfg_mode = read("mode")
                 .and_then(|p| cfg.get_str(&refs(&p)))
                 .and_then(|v| parse_mode_value(&v));
@@ -434,10 +544,7 @@ impl Ui {
             } else {
                 detected.map_or_else(|| "normal".to_owned(), |d| d.transform.clone())
             };
-            let turned = matches!(
-                transform.as_str(),
-                "90" | "270" | "flipped-90" | "flipped-270"
-            );
+            let turned = matches!(transform.as_str(), "90" | "270" | "flipped-90" | "flipped-270");
             let scale = if root.is_some() {
                 read("scale")
                     .and_then(|p| cfg.get_float(&refs(&p)))
@@ -446,11 +553,7 @@ impl Ui {
                 detected.map_or(1.0, |d| d.scale)
             };
             let scale = if scale > 0.0 { scale } else { 1.0 };
-            let (pw, ph) = if turned {
-                (mode_h, mode_w)
-            } else {
-                (mode_w, mode_h)
-            };
+            let (pw, ph) = if turned { (mode_h, mode_w) } else { (mode_w, mode_h) };
             let w = ((pw as f64) / scale).round() as i64;
             let h = ((ph as f64) / scale).round() as i64;
             let position = read("position")
@@ -549,10 +652,7 @@ impl Ui {
         let max_x = items.iter().map(|i| i.x + i.w).max().unwrap_or(1);
         let min_y = items.iter().map(|i| i.y).min().unwrap_or(0);
         let max_y = items.iter().map(|i| i.y + i.h).max().unwrap_or(1);
-        let (span_x, span_y) = (
-            ((max_x - min_x).max(1)) as f64,
-            ((max_y - min_y).max(1)) as f64,
-        );
+        let (span_x, span_y) = (((max_x - min_x).max(1)) as f64, ((max_y - min_y).max(1)) as f64);
         // room around the displays so one can be dragged to any side
         let pad_x = (span_x * 0.25).max(300.0);
         let pad_y = (span_y * 0.35).max(200.0);
@@ -672,12 +772,7 @@ impl Ui {
         if name.is_empty() {
             return;
         }
-        let detected = self
-            .screens
-            .borrow()
-            .iter()
-            .find(|d| d.name == name)
-            .cloned();
+        let detected = self.screens.borrow().iter().find(|d| d.name == name).cloned();
         let root = find_output(&self.ctx.cfg.borrow(), &name);
         let summary = match &detected {
             Some(d) if !d.description.is_empty() => d.description.clone(),
@@ -686,8 +781,7 @@ impl Ui {
         };
 
         let Some(root) = root else {
-            self.details
-                .append(&self.defaults_group(&name, &summary, detected.as_ref()));
+            self.details.append(&self.defaults_group(&name, &summary, detected.as_ref()));
             return;
         };
 
@@ -793,6 +887,27 @@ impl Ui {
             if let Some((x, y)) = d.position {
                 group.add(&property("Position", &format!("{x}, {y}")));
             }
+        }
+
+        // a connected display is never deleted, but it can be switched off without customizing it
+        if let Some(d) = detected {
+            let off = adw::SwitchRow::new();
+            off.set_title("Turn Off This Display");
+            off.set_subtitle("It stays connected but shows nothing. This also adds it to the config");
+            off.set_active(!d.enabled);
+            let (weak, d) = (Rc::downgrade(self), d.clone());
+            off.connect_active_notify(move |r| {
+                let Some(ui) = weak.upgrade() else { return };
+                let on = r.is_active();
+                {
+                    let mut cfg = ui.ctx.cfg.borrow_mut();
+                    let root = adopt(&mut cfg, &d);
+                    cfg.set_presence(&refs(&sub(&root, "off")), on);
+                }
+                (ui.ctx.changed)();
+                lists::later(move || ui.rebuild_all());
+            });
+            group.add(&off);
         }
 
         let row = adw::ActionRow::new();
