@@ -121,6 +121,8 @@ pub enum Body {
     Pointer,
     /// The `tiling-containers` switch, then the container rules.
     Containers,
+    /// Layouts, variants and options from the XKB registry, then these groups.
+    Keyboard(Vec<Group>),
 }
 
 pub struct Page {
@@ -149,6 +151,7 @@ impl Page {
         };
         match &self.body {
             Body::Groups(groups) | Body::Outputs(groups) => groups.iter().for_each(&mut add_group),
+            Body::Keyboard(groups) => groups.iter().for_each(&mut add_group),
             Body::Rules | Body::Binds | Body::Pointer | Body::Containers => {}
         }
         text.to_lowercase()
@@ -190,8 +193,8 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "keyboard",
             title: "Keyboard",
-            keywords: "layout xkb variant repeat delay num lock hotkeys",
-            body: Body::Groups(keyboard()),
+            keywords: "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys",
+            body: Body::Keyboard(keyboard()),
         },
         Page {
             id: "pointer",
@@ -723,6 +726,12 @@ fn multitasking() -> Vec<Group> {
                     "The Freeze Window shortcut minimizes the window first, so a frozen app is out of sight. Unminimizing or maximizing it thaws it",
                     false,
                 ),
+                flag(
+                    &["freeze-toast"],
+                    "Show a Notice When Freezing",
+                    "A toast says what the Freeze Window shortcut froze or thawed. Errors are always shown",
+                    true,
+                ),
             ],
         ),
         group(
@@ -1086,17 +1095,24 @@ fn displays() -> Vec<Group> {
     ]
 }
 
+/// What the keyboard page shows when there is no XKB registry to offer lists from: the names
+/// are typed.
+pub fn keyboard_text_fallback() -> Vec<Group> {
+    vec![group(
+        "Layout",
+        vec![
+            text(&["keyboard", "xkb", "layout"], "Layout"),
+            text(&["keyboard", "xkb", "variant"], "Variant"),
+            text(&["keyboard", "xkb", "options"], "Options"),
+            text(&["keyboard", "xkb", "model"], "Model"),
+        ],
+    )
+    .described("XKB names, like us, de or br for the layout, intl for the variant, caps:escape for options")]
+}
+
+/// The groups under the lists of the keyboard page.
 fn keyboard() -> Vec<Group> {
     vec![
-        group(
-            "Layout",
-            vec![
-                text(&["keyboard", "xkb", "layout"], "Layout"),
-                text(&["keyboard", "xkb", "variant"], "Variant"),
-                text(&["keyboard", "xkb", "options"], "Options"),
-            ],
-        )
-        .described("XKB names, like us, de or br for the layout, intl for the variant, caps:escape for options"),
         group(
             "Typing",
             vec![
@@ -1130,10 +1146,7 @@ fn keyboard() -> Vec<Group> {
         ),
         group(
             "Advanced",
-            vec![
-                text(&["keyboard", "xkb", "rules"], "Rules"),
-                text(&["keyboard", "xkb", "model"], "Model"),
-            ],
+            vec![text(&["keyboard", "xkb", "rules"], "Rules File")],
         ),
     ]
 }

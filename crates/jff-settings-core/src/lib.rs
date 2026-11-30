@@ -26,6 +26,7 @@ pub mod actions;
 pub mod ipc;
 pub mod json;
 pub mod modes;
+pub mod xkb;
 
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use std::fmt;
@@ -93,7 +94,10 @@ impl fmt::Display for Error {
         match self {
             Error::Io(e) => write!(f, "{e}"),
             Error::Parse(e) | Error::Invalid(e) => write!(f, "{}", e.trim()),
-            Error::NoPath => write!(f, "no config path: JFF_CONFIG, XDG_CONFIG_HOME and HOME are unset"),
+            Error::NoPath => write!(
+                f,
+                "no config path: JFF_CONFIG, XDG_CONFIG_HOME and HOME are unset"
+            ),
         }
     }
 }
@@ -183,13 +187,27 @@ fn route(name: &str) -> &'static str {
         "autostart" | "sh-autostart" | "restore-apps" => "autostart",
         "binds" => "keybinds",
         "keyboard" | "input" | "cursor" => "input",
-        "outputs" | "primary-output" | "allow-tearing" | "force-tearing" | "wine-single-output"
-        | "color-management" | "color-representation" | "render-device" | "edge-warp" => "display",
-        "workspaces" | "gaps" | "radius" | "popup-radius" | "border" | "maximize-new-windows"
-        | "maximize-fill" | "no-client-decorations" | "tiling-containers"
-        | "remember-container-layouts" | "hide-behind-containers" | "container-template" => {
-            "layout"
-        }
+        "outputs"
+        | "primary-output"
+        | "allow-tearing"
+        | "force-tearing"
+        | "wine-single-output"
+        | "color-management"
+        | "color-representation"
+        | "render-device"
+        | "edge-warp" => "display",
+        "workspaces"
+        | "gaps"
+        | "radius"
+        | "popup-radius"
+        | "border"
+        | "maximize-new-windows"
+        | "maximize-fill"
+        | "no-client-decorations"
+        | "tiling-containers"
+        | "remember-container-layouts"
+        | "hide-behind-containers"
+        | "container-template" => "layout",
         "window-rule" | "container-rule" => "rules",
         "overview" | "switcher" | "workspace-wall" | "hot-corner" => "overview",
         "blur" => "blur",
@@ -276,12 +294,25 @@ impl JffConfig {
             // a config that doesn't exist yet starts out split
             let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
             let (main, mut parts) = split_doc(&doc, &dir);
-            let mut all = vec![Part { path, doc: main, dirty: true, backed_up: false }];
+            let mut all = vec![Part {
+                path,
+                doc: main,
+                dirty: true,
+                backed_up: false,
+            }];
             all.append(&mut parts);
-            return Ok(Self { parts: all, is_new: true });
+            return Ok(Self {
+                parts: all,
+                is_new: true,
+            });
         }
         let mut config = Self {
-            parts: vec![Part { path, doc, dirty: false, backed_up: false }],
+            parts: vec![Part {
+                path,
+                doc,
+                dirty: false,
+                backed_up: false,
+            }],
             is_new: false,
         };
         config.load_includes(0, 0)?;
@@ -317,7 +348,10 @@ impl JffConfig {
             }
             let target = include_path(&from, &file);
             if self.parts.iter().any(|p| p.path == target) {
-                return Err(Error::Parse(format!("{} is included twice", target.display())));
+                return Err(Error::Parse(format!(
+                    "{} is included twice",
+                    target.display()
+                )));
             }
             let (doc, new) = match fs::read_to_string(&target) {
                 Ok(text) => (
@@ -329,7 +363,12 @@ impl JffConfig {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => (KdlDocument::new(), true),
                 Err(e) => return Err(e.into()),
             };
-            self.parts.push(Part { path: target, doc, dirty: new, backed_up: false });
+            self.parts.push(Part {
+                path: target,
+                doc,
+                dirty: new,
+                backed_up: false,
+            });
             let index = self.parts.len() - 1;
             self.load_includes(index, depth + 1)?;
         }
@@ -366,7 +405,11 @@ impl JffConfig {
         !self.is_new
             && self.parts.len() == 1
             && !self.parts[0].doc.nodes().is_empty()
-            && !self.parts[0].doc.nodes().iter().any(|n| n.name().value() == "include")
+            && !self.parts[0]
+                .doc
+                .nodes()
+                .iter()
+                .any(|n| n.name().value() == "include")
     }
 
     /// The user said no to splitting, so we don't ask again.
@@ -381,7 +424,12 @@ impl JffConfig {
     }
 
     fn marker_path(&self) -> Option<PathBuf> {
-        Some(self.parts[0].path.parent()?.join(".jff-settings-single-file"))
+        Some(
+            self.parts[0]
+                .path
+                .parent()?
+                .join(".jff-settings-single-file"),
+        )
     }
 
     /// Moves every top-level setting of a single config file to the file made for it in `cfg/`
@@ -390,15 +438,21 @@ impl JffConfig {
     /// back. Gives back the files that were written.
     pub fn migrate_to_split(&mut self) -> Result<Vec<PathBuf>> {
         if !self.can_split() {
-            return Err(Error::Invalid("this config is already split, or has nothing to split".into()));
+            return Err(Error::Invalid(
+                "this config is already split, or has nothing to split".into(),
+            ));
         }
         if !jff_supports_include() {
             return Err(Error::Invalid(
-                "the jff you have installed doesn't read include lines yet, update jff first".into(),
+                "the jff you have installed doesn't read include lines yet, update jff first"
+                    .into(),
             ));
         }
         let main_path = self.parts[0].path.clone();
-        let dir = main_path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let dir = main_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
         let (main, parts) = split_doc(&self.parts[0].doc, &dir);
         if let Some(taken) = parts.iter().find(|p| p.path.exists()) {
             return Err(Error::Invalid(format!(
@@ -433,7 +487,12 @@ impl JffConfig {
             }
             return Err(e);
         }
-        let mut all = vec![Part { path: main_path, doc: main, dirty: false, backed_up: true }];
+        let mut all = vec![Part {
+            path: main_path,
+            doc: main,
+            dirty: false,
+            backed_up: true,
+        }];
         all.extend(parts.into_iter().map(|mut p| {
             p.dirty = false;
             p.backed_up = true;
@@ -486,7 +545,11 @@ impl JffConfig {
             .iter()
             .enumerate()
             .skip(1)
-            .find(|(_, p)| p.path.file_name().is_some_and(|f| f.to_string_lossy() == wanted))
+            .find(|(_, p)| {
+                p.path
+                    .file_name()
+                    .is_some_and(|f| f.to_string_lossy() == wanted)
+            })
             .map_or(0, |(i, _)| i)
     }
 
@@ -563,7 +626,10 @@ impl JffConfig {
     }
 
     pub fn get_str(&self, path: &[&str]) -> Option<String> {
-        self.find(path).and_then(first_arg)?.as_string().map(str::to_owned)
+        self.find(path)
+            .and_then(first_arg)?
+            .as_string()
+            .map(str::to_owned)
     }
 
     /// jff takes some settings as `parent N` and also as `parent { child N }` (workspace count,
@@ -578,7 +644,9 @@ impl JffConfig {
     /// Flags the way jff reads them: bare name is on, #false is off, "yes"/"no" and "on"/"off"
     /// strings work too. Falls back to `default` when the node is missing.
     pub fn flag(&self, path: &[&str], default: bool) -> bool {
-        let Some(node) = self.find(path) else { return default };
+        let Some(node) = self.find(path) else {
+            return default;
+        };
         match first_arg(node) {
             None => true,
             Some(value) => value
@@ -599,13 +667,18 @@ impl JffConfig {
     /// One key=value property.
     pub fn get_prop(&self, path: &[&str], key: &str) -> Option<Arg> {
         let node = self.find(path)?;
-        let entry = node.entries().iter().find(|e| e.name().map(|n| n.value()) == Some(key))?;
+        let entry = node
+            .entries()
+            .iter()
+            .find(|e| e.name().map(|n| n.value()) == Some(key))?;
         Arg::from_kdl(entry.value())
     }
 
     /// Every key=value property of a node, in file order.
     pub fn props(&self, path: &[&str]) -> Vec<(String, Arg)> {
-        let Some(node) = self.find(path) else { return Vec::new() };
+        let Some(node) = self.find(path) else {
+            return Vec::new();
+        };
         node.entries()
             .iter()
             .filter_map(|e| Some((e.name()?.value().to_owned(), Arg::from_kdl(e.value())?)))
@@ -621,8 +694,9 @@ impl JffConfig {
                 .filter(|&(p, i)| name_matches(&self.parts[p].doc.nodes()[i], name))
                 .count();
         }
-        self.children_of(parent)
-            .map_or(0, |doc| doc.nodes().iter().filter(|n| name_matches(n, name)).count())
+        self.children_of(parent).map_or(0, |doc| {
+            doc.nodes().iter().filter(|n| name_matches(n, name)).count()
+        })
     }
 
     /// Child names in file order.
@@ -635,7 +709,12 @@ impl JffConfig {
                 .collect();
         }
         self.children_of(parent)
-            .map(|doc| doc.nodes().iter().map(|n| n.name().value().to_owned()).collect())
+            .map(|doc| {
+                doc.nodes()
+                    .iter()
+                    .map(|n| n.name().value().to_owned())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -667,7 +746,10 @@ impl JffConfig {
     /// it isn't there yet.
     pub fn set_int_or_positional(&mut self, path: &[&str], value: i64) {
         if self.get_int(path).is_none() {
-            if let Some(parent) = path.get(..path.len().saturating_sub(1)).filter(|p| !p.is_empty()) {
+            if let Some(parent) = path
+                .get(..path.len().saturating_sub(1))
+                .filter(|p| !p.is_empty())
+            {
                 if self.get_int(parent).is_some() {
                     self.set_int(parent, value);
                     return;
@@ -682,7 +764,8 @@ impl JffConfig {
         let node = self.ensure(path);
         node.entries_mut().retain(|e| e.name().is_some());
         if !on {
-            node.entries_mut().insert(0, KdlEntry::new(KdlValue::Bool(false)));
+            node.entries_mut()
+                .insert(0, KdlEntry::new(KdlValue::Bool(false)));
         }
     }
 
@@ -700,7 +783,12 @@ impl JffConfig {
     /// Swaps the positional args, properties stay.
     pub fn set_args(&mut self, path: &[&str], values: &[Arg]) {
         let node = self.ensure(path);
-        let props: Vec<KdlEntry> = node.entries().iter().filter(|e| e.name().is_some()).cloned().collect();
+        let props: Vec<KdlEntry> = node
+            .entries()
+            .iter()
+            .filter(|e| e.name().is_some())
+            .cloned()
+            .collect();
         let entries = node.entries_mut();
         entries.clear();
         entries.extend(values.iter().map(|v| KdlEntry::new(v.to_kdl())));
@@ -711,7 +799,11 @@ impl JffConfig {
     pub fn set_prop(&mut self, path: &[&str], key: &str, value: Arg) {
         let node = self.ensure(path);
         let entry = KdlEntry::new_prop(key, value.to_kdl());
-        match node.entries_mut().iter_mut().find(|e| e.name().map(|n| n.value()) == Some(key)) {
+        match node
+            .entries_mut()
+            .iter_mut()
+            .find(|e| e.name().map(|n| n.value()) == Some(key))
+        {
             Some(existing) => *existing = entry,
             None => node.entries_mut().push(entry),
         }
@@ -719,8 +811,11 @@ impl JffConfig {
 
     /// Removes a property. If the node ends up empty it goes too, jff rejects a bare match line.
     pub fn remove_prop(&mut self, path: &[&str], key: &str) {
-        let Some(node) = self.find_mut(path) else { return };
-        node.entries_mut().retain(|e| e.name().map(|n| n.value()) != Some(key));
+        let Some(node) = self.find_mut(path) else {
+            return;
+        };
+        node.entries_mut()
+            .retain(|e| e.name().map(|n| n.value()) != Some(key));
         let empty = node.entries().is_empty() && node.children().is_none();
         if empty {
             self.remove(path);
@@ -729,8 +824,12 @@ impl JffConfig {
 
     /// Removing a node puts jff's default back in charge.
     pub fn remove(&mut self, path: &[&str]) {
-        let Some((first, rest)) = path.split_first() else { return };
-        let Some((p, i)) = self.locate(first) else { return };
+        let Some((first, rest)) = path.split_first() else {
+            return;
+        };
+        let Some((p, i)) = self.locate(first) else {
+            return;
+        };
         if rest.is_empty() {
             self.parts[p].doc.nodes_mut().remove(i);
             self.parts[p].dirty = true;
@@ -745,7 +844,8 @@ impl JffConfig {
     /// index among the children with the same name.
     pub fn add(&mut self, parent: &[&str], name: &str, args: &[Arg]) -> usize {
         let mut node = KdlNode::new(name);
-        node.entries_mut().extend(args.iter().map(|a| KdlEntry::new(a.to_kdl())));
+        node.entries_mut()
+            .extend(args.iter().map(|a| KdlEntry::new(a.to_kdl())));
         if parent.is_empty() {
             let home = self.home(name);
             self.parts[home].doc.nodes_mut().push(node);
@@ -760,7 +860,11 @@ impl JffConfig {
         }
         let doc = self.ensure(parent).ensure_children();
         doc.nodes_mut().push(node);
-        doc.nodes().iter().filter(|n| n.name().value() == name).count() - 1
+        doc.nodes()
+            .iter()
+            .filter(|n| n.name().value() == name)
+            .count()
+            - 1
     }
 
     /// Order matters for window rules, hence the swap. The two can be in different files.
@@ -771,7 +875,9 @@ impl JffConfig {
                 .into_iter()
                 .filter(|&(p, i)| name_matches(&self.parts[p].doc.nodes()[i], name))
                 .collect();
-            let (Some(&(pa, ia)), Some(&(pb, ib))) = (at.get(a), at.get(b)) else { return };
+            let (Some(&(pa, ia)), Some(&(pb, ib))) = (at.get(a), at.get(b)) else {
+                return;
+            };
             if pa == pb {
                 self.parts[pa].doc.nodes_mut().swap(ia, ib);
             } else {
@@ -784,8 +890,12 @@ impl JffConfig {
             self.parts[pb].dirty = true;
             return;
         }
-        let Some(node) = self.find_mut(parent) else { return };
-        let Some(doc) = node.children_mut().as_mut() else { return };
+        let Some(node) = self.find_mut(parent) else {
+            return;
+        };
+        let Some(doc) = node.children_mut().as_mut() else {
+            return;
+        };
         let at: Vec<usize> = doc
             .nodes()
             .iter()
@@ -809,7 +919,9 @@ impl JffConfig {
     pub fn set_first_child(&mut self, path: &[&str], name: &str, args: &[Arg]) {
         let children = self.ensure(path).ensure_children();
         let mut child = KdlNode::new(name);
-        child.entries_mut().extend(args.iter().map(|a| KdlEntry::new(a.to_kdl())));
+        child
+            .entries_mut()
+            .extend(args.iter().map(|a| KdlEntry::new(a.to_kdl())));
         match children.nodes_mut().first_mut() {
             Some(first) => *first = child,
             None => children.nodes_mut().push(child),
@@ -914,7 +1026,11 @@ fn split_doc(doc: &KdlDocument, dir: &Path) -> (KdlDocument, Vec<Part>) {
     for name in SPLIT_FILES {
         main.push_str(&format!("include \"./cfg/{name}.kdl\"\n"));
     }
-    (main.parse::<KdlDocument>().unwrap_or_else(|_| KdlDocument::new()), parts)
+    (
+        main.parse::<KdlDocument>()
+            .unwrap_or_else(|_| KdlDocument::new()),
+        parts,
+    )
 }
 
 /// Whether the jff on PATH reads `include`. An old one ignores the line, so a config split
@@ -939,7 +1055,10 @@ fn jff_on_path() -> bool {
 }
 
 fn first_arg(node: &KdlNode) -> Option<&KdlValue> {
-    node.entries().iter().find(|e| e.name().is_none()).map(|e| e.value())
+    node.entries()
+        .iter()
+        .find(|e| e.name().is_none())
+        .map(|e| e.value())
 }
 
 fn write_atomic(path: &Path, contents: &str) -> Result<()> {
@@ -948,7 +1067,11 @@ fn write_atomic(path: &Path, contents: &str) -> Result<()> {
             fs::create_dir_all(dir)?;
         }
     }
-    let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
     let tmp = path.with_file_name(format!(".{name}.settings-tmp"));
     fs::write(&tmp, contents)?;
     fs::rename(&tmp, path)?;
@@ -959,7 +1082,9 @@ fn write_atomic(path: &Path, contents: &str) -> Result<()> {
 fn check_with_jff(file: &Path) -> Result<()> {
     match Command::new("jff").arg("check-config").arg(file).output() {
         Ok(out) if out.status.success() => Ok(()),
-        Ok(out) => Err(Error::Invalid(String::from_utf8_lossy(&out.stderr).into_owned())),
+        Ok(out) => Err(Error::Invalid(
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.into()),
     }
@@ -990,7 +1115,11 @@ fn name_matches(node: &KdlNode, name: &str) -> bool {
 fn find_node<'a>(doc: &'a KdlDocument, path: &[&str]) -> Option<&'a KdlNode> {
     let (first, rest) = path.split_first()?;
     let (name, index) = segment(first);
-    let node = doc.nodes().iter().filter(|n| name_matches(n, name)).nth(index)?;
+    let node = doc
+        .nodes()
+        .iter()
+        .filter(|n| name_matches(n, name))
+        .nth(index)?;
     if rest.is_empty() {
         Some(node)
     } else {
@@ -1001,7 +1130,11 @@ fn find_node<'a>(doc: &'a KdlDocument, path: &[&str]) -> Option<&'a KdlNode> {
 fn find_node_mut<'a>(doc: &'a mut KdlDocument, path: &[&str]) -> Option<&'a mut KdlNode> {
     let (first, rest) = path.split_first()?;
     let (name, index) = segment(first);
-    let node = doc.nodes_mut().iter_mut().filter(|n| name_matches(n, name)).nth(index)?;
+    let node = doc
+        .nodes_mut()
+        .iter_mut()
+        .filter(|n| name_matches(n, name))
+        .nth(index)?;
     if rest.is_empty() {
         Some(node)
     } else {
@@ -1013,7 +1146,8 @@ fn ensure_node<'a>(doc: &'a mut KdlDocument, path: &[&str]) -> &'a mut KdlNode {
     let (first, rest) = path.split_first().expect("empty path");
     let (name, index) = segment(first);
     while doc.nodes().iter().filter(|n| name_matches(n, name)).count() <= index {
-        doc.nodes_mut().push(KdlNode::new(if name == "*" { "node" } else { name }));
+        doc.nodes_mut()
+            .push(KdlNode::new(if name == "*" { "node" } else { name }));
     }
     let node = doc
         .nodes_mut()
@@ -1029,7 +1163,9 @@ fn ensure_node<'a>(doc: &'a mut KdlDocument, path: &[&str]) -> &'a mut KdlNode {
 }
 
 fn remove_node(doc: &mut KdlDocument, path: &[&str]) -> bool {
-    let Some((first, rest)) = path.split_first() else { return false };
+    let Some((first, rest)) = path.split_first() else {
+        return false;
+    };
     let (name, index) = segment(first);
     if rest.is_empty() {
         let at = doc
@@ -1047,7 +1183,11 @@ fn remove_node(doc: &mut KdlDocument, path: &[&str]) -> bool {
             None => false,
         }
     } else {
-        let node = doc.nodes_mut().iter_mut().filter(|n| name_matches(n, name)).nth(index);
+        let node = doc
+            .nodes_mut()
+            .iter_mut()
+            .filter(|n| name_matches(n, name))
+            .nth(index);
         match node.and_then(|n| n.children_mut().as_mut()) {
             Some(children) => remove_node(children, rest),
             None => false,
@@ -1073,11 +1213,20 @@ mod tests {
             .unwrap();
         let (main, parts) = split_doc(&doc, Path::new("/x"));
         assert_eq!(main.nodes().len(), SPLIT_FILES.len());
-        let rules = parts.iter().find(|p| p.path.ends_with("cfg/rules.kdl")).unwrap();
+        let rules = parts
+            .iter()
+            .find(|p| p.path.ends_with("cfg/rules.kdl"))
+            .unwrap();
         assert_eq!(rules.doc.nodes().len(), 2);
-        let layout = parts.iter().find(|p| p.path.ends_with("cfg/layout.kdl")).unwrap();
+        let layout = parts
+            .iter()
+            .find(|p| p.path.ends_with("cfg/layout.kdl"))
+            .unwrap();
         assert_eq!(layout.doc.nodes().len(), 1);
-        let misc = parts.iter().find(|p| p.path.ends_with("cfg/misc.kdl")).unwrap();
+        let misc = parts
+            .iter()
+            .find(|p| p.path.ends_with("cfg/misc.kdl"))
+            .unwrap();
         assert_eq!(misc.doc.nodes().len(), 1);
     }
 
@@ -1085,7 +1234,11 @@ mod tests {
     fn reads_and_writes_through_includes() {
         let dir = temp("include");
         fs::create_dir_all(dir.join("cfg")).unwrap();
-        fs::write(dir.join("cfg/rules.kdl"), "window-rule { match app-id=\"a\" }\n").unwrap();
+        fs::write(
+            dir.join("cfg/rules.kdl"),
+            "window-rule { match app-id=\"a\" }\n",
+        )
+        .unwrap();
         fs::write(dir.join("cfg/misc.kdl"), "gaps 4\n").unwrap();
         fs::write(
             dir.join("config.kdl"),
@@ -1110,8 +1263,12 @@ mod tests {
         cfg.save().unwrap();
         let rules = fs::read_to_string(dir.join("cfg/rules.kdl")).unwrap();
         assert!(rules.contains("title=t") || rules.contains("title=\"t\""));
-        assert!(fs::read_to_string(dir.join("cfg/misc.kdl")).unwrap().contains("gaps 9"));
-        assert!(fs::read_to_string(dir.join("config.kdl")).unwrap().contains("app-id=\"b\""));
+        assert!(fs::read_to_string(dir.join("cfg/misc.kdl"))
+            .unwrap()
+            .contains("gaps 9"));
+        assert!(fs::read_to_string(dir.join("config.kdl"))
+            .unwrap()
+            .contains("app-id=\"b\""));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1119,7 +1276,11 @@ mod tests {
     fn swaps_rules_across_files() {
         let dir = temp("swap");
         fs::create_dir_all(dir.join("cfg")).unwrap();
-        fs::write(dir.join("cfg/rules.kdl"), "window-rule { match app-id=\"a\" }\n").unwrap();
+        fs::write(
+            dir.join("cfg/rules.kdl"),
+            "window-rule { match app-id=\"a\" }\n",
+        )
+        .unwrap();
         fs::write(
             dir.join("config.kdl"),
             "include \"./cfg/rules.kdl\"\nwindow-rule { match app-id=\"b\" }\n",
@@ -1127,8 +1288,14 @@ mod tests {
         .unwrap();
         let mut cfg = JffConfig::load_from(dir.join("config.kdl")).unwrap();
         cfg.swap(&[], "window-rule", 0, 1);
-        assert_eq!(cfg.get_prop(&["window-rule#0", "match"], "app-id"), Some(Arg::Str("b".into())));
-        assert_eq!(cfg.get_prop(&["window-rule#1", "match"], "app-id"), Some(Arg::Str("a".into())));
+        assert_eq!(
+            cfg.get_prop(&["window-rule#0", "match"], "app-id"),
+            Some(Arg::Str("b".into()))
+        );
+        assert_eq!(
+            cfg.get_prop(&["window-rule#1", "match"], "app-id"),
+            Some(Arg::Str("a".into()))
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

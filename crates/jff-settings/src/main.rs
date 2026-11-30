@@ -1,4 +1,5 @@
 mod displays;
+mod keyboard;
 mod lists;
 mod pages;
 mod rules;
@@ -123,7 +124,12 @@ fn main() -> gtk::glib::ExitCode {
 
 /// The first lines of an error in the banner, in one line.
 fn show_error(banner: &adw::Banner, text: &str) {
-    let short: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).take(3).collect();
+    let short: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take(3)
+        .collect();
     banner.set_title(&short.join(" · "));
     banner.set_revealed(true);
 }
@@ -137,7 +143,10 @@ fn offer_split(
     banner: adw::Banner,
 ) {
     if !cfg.borrow().can_split() {
-        toast("The config is already split into several files, or there is nothing in it yet".to_owned());
+        toast(
+            "The config is already split into several files, or there is nothing in it yet"
+                .to_owned(),
+        );
         return;
     }
     let dialog = adw::MessageDialog::new(
@@ -164,7 +173,10 @@ fn offer_split(
             match result {
                 Ok(files) => {
                     banner.set_revealed(false);
-                    toast(format!("Split into {} files in the cfg folder", files.len()));
+                    toast(format!(
+                        "Split into {} files in the cfg folder",
+                        files.len()
+                    ));
                 }
                 Err(e) => show_error(&banner, &format!("Couldn't split the config: {e}")),
             }
@@ -256,7 +268,10 @@ fn build_ui(app: &adw::Application) {
                 }
                 Err(e) => {
                     // a banner stays until the next good save: a toast is gone before it is read
-                    show_error(&banner, &format!("Not applied, jff refused the config: {e}"));
+                    show_error(
+                        &banner,
+                        &format!("Not applied, jff refused the config: {e}"),
+                    );
                 }
             }
         })
@@ -312,6 +327,7 @@ fn build_ui(app: &adw::Application) {
             Body::Binds => lists::binds_page(&ctx),
             Body::Pointer => lists::pointer_page(&ctx),
             Body::Containers => lists::containers_page(&ctx),
+            Body::Keyboard(groups) => keyboard::page(groups, &ctx),
         };
         stack.add_named(&widget, Some(page.id));
     }
@@ -342,7 +358,7 @@ fn build_ui(app: &adw::Application) {
         badge_icon.set_vexpand(false);
         badge_icon.set_halign(gtk::Align::Center);
         badge_icon.set_valign(gtk::Align::Center);
-        // a CenterBox puts the icon in the exact middle; a plain Box would pack it to the left
+        // a CenterBox puts the icon in the exact middle, a plain Box would pack it to the left
         badge_box.set_center_widget(Some(&badge_icon));
         row.append(&badge_box);
         row.append(
@@ -590,7 +606,12 @@ fn build_ui(app: &adw::Application) {
 
     // a config that is one file gets offered the split once, after the window is up
     if cfg.borrow().can_split() && !cfg.borrow().split_declined() {
-        let (window, cfg, toast, banner) = (window.clone(), cfg.clone(), ctx.toast.clone(), banner.clone());
+        let (window, cfg, toast, banner) = (
+            window.clone(),
+            cfg.clone(),
+            ctx.toast.clone(),
+            banner.clone(),
+        );
         gtk::glib::idle_add_local_once(move || offer_split(&window, cfg, toast, banner));
     }
 }

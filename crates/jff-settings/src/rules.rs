@@ -25,7 +25,7 @@ pub(crate) struct Suggestion {
     pub subtitle: String,
 }
 
-fn suggestion(value: &str, title: &str, subtitle: &str) -> Suggestion {
+pub(crate) fn suggestion(value: &str, title: &str, subtitle: &str) -> Suggestion {
     Suggestion {
         value: value.to_owned(),
         title: title.to_owned(),
@@ -33,15 +33,13 @@ fn suggestion(value: &str, title: &str, subtitle: &str) -> Suggestion {
     }
 }
 
-/// A button that opens a searchable list. `source` is asked every time it opens, so what jff
-/// reports is fresh, and `on_pick` gets the value of the row that was chosen.
-pub(crate) fn picker_button(
-    icon: &str,
-    tooltip: &str,
+/// A searchable list in a popover. `source` is asked every time it opens, so what jff reports
+/// is fresh, and `on_pick` gets the value of the row that was chosen.
+pub(crate) fn picker_popover(
     empty: &str,
     source: Rc<dyn Fn() -> Vec<Suggestion>>,
     on_pick: Rc<dyn Fn(&str)>,
-) -> gtk::MenuButton {
+) -> gtk::Popover {
     let popover = gtk::Popover::new();
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some("Search"));
@@ -81,10 +79,11 @@ pub(crate) fn picker_button(
             if query.is_empty() {
                 return true;
             }
-            items
-                .borrow()
-                .get(row.index() as usize)
-                .is_some_and(|s| format!("{} {}", s.title, s.subtitle).to_lowercase().contains(&query))
+            items.borrow().get(row.index() as usize).is_some_and(|s| {
+                format!("{} {}", s.title, s.subtitle)
+                    .to_lowercase()
+                    .contains(&query)
+            })
         });
     }
     {
@@ -126,12 +125,23 @@ pub(crate) fn picker_button(
             }
         });
     }
+    popover
+}
+
+/// [`picker_popover`] behind a flat icon button.
+pub(crate) fn picker_button(
+    icon: &str,
+    tooltip: &str,
+    empty: &str,
+    source: Rc<dyn Fn() -> Vec<Suggestion>>,
+    on_pick: Rc<dyn Fn(&str)>,
+) -> gtk::MenuButton {
     let button = gtk::MenuButton::new();
     button.set_icon_name(icon);
     button.set_tooltip_text(Some(tooltip));
     button.set_valign(gtk::Align::Center);
     button.add_css_class("flat");
-    button.set_popover(Some(&popover));
+    button.set_popover(Some(&picker_popover(empty, source, on_pick)));
     button
 }
 
@@ -183,13 +193,20 @@ fn tag_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
     for window in ipc::windows() {
         if let Some(tag) = window.tag.filter(|t| !t.is_empty()) {
             if !out.iter().any(|s| s.value == tag) {
-                out.push(suggestion(&tag, &tag, &format!("On a window of {}", window.app_id)));
+                out.push(suggestion(
+                    &tag,
+                    &tag,
+                    &format!("On a window of {}", window.app_id),
+                ));
             }
         }
     }
     for i in 0..cfg.count(&[], "window-rule") {
         let node = format!("window-rule#{i}");
-        if let Some(tag) = cfg.get_str(&[node.as_str(), "tag"]).filter(|t| !t.is_empty()) {
+        if let Some(tag) = cfg
+            .get_str(&[node.as_str(), "tag"])
+            .filter(|t| !t.is_empty())
+        {
             if !out.iter().any(|s| s.value == tag) {
                 out.push(suggestion(&tag, &tag, "Given by a window rule"));
             }
@@ -243,7 +260,11 @@ fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::En
         "title" => {
             let (ctx, node) = (ctx.clone(), node.to_owned());
             Rc::new(move || {
-                let app = match ctx.cfg.borrow().get_prop(&[node.as_str(), "match"], "app-id") {
+                let app = match ctx
+                    .cfg
+                    .borrow()
+                    .get_prop(&[node.as_str(), "match"], "app-id")
+                {
                     Some(Arg::Str(app)) if !app.is_empty() => Some(app),
                     _ => None,
                 };
@@ -264,7 +285,10 @@ fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::En
             "Pick a Window Title",
             "No open window to take a title from. Open the app first, or type it",
         ),
-        _ => ("Pick a Tag", "No tags yet. Type one, or give a window a tag with a rule"),
+        _ => (
+            "Pick a Tag",
+            "No tags yet. Type one, or give a window a tag with a rule",
+        ),
     };
     let target = row.clone();
     let button = picker_button(
@@ -296,7 +320,10 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
         .collect();
     let mut items: Vec<(Option<String>, String)> = vec![
         (None, "Default".to_owned()),
-        (Some("pointer".to_owned()), "Display With the Pointer".to_owned()),
+        (
+            Some("pointer".to_owned()),
+            "Display With the Pointer".to_owned(),
+        ),
     ];
     let mut add = |name: &str, label: String| {
         if !items.iter().any(|(v, _)| v.as_deref() == Some(name)) {
@@ -426,10 +453,16 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     if let Some(tag) = prop("tag") {
         who.push(format!("tagged {tag}"));
     }
-    if matches!(cfg.get_prop(&[node, "match"], "dialog"), Some(Arg::Bool(true))) {
+    if matches!(
+        cfg.get_prop(&[node, "match"], "dialog"),
+        Some(Arg::Bool(true))
+    ) {
         who.push("dialogs".to_owned());
     }
-    if matches!(cfg.get_prop(&[node, "match"], "restored"), Some(Arg::Bool(true))) {
+    if matches!(
+        cfg.get_prop(&[node, "match"], "restored"),
+        Some(Arg::Bool(true))
+    ) {
         who.push("restored windows".to_owned());
     }
     let title = if who.is_empty() {
@@ -447,7 +480,10 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     if let Some(n) = cfg.get_int(&[node, "open-workspace"]) {
         does.push(format!("workspace {n}"));
     }
-    if let Some(name) = cfg.get_str(&[node, "open-in-container"]).filter(|n| !n.is_empty()) {
+    if let Some(name) = cfg
+        .get_str(&[node, "open-in-container"])
+        .filter(|n| !n.is_empty())
+    {
         does.push(format!("container {name}"));
     }
     if cfg.has(&[node, "open-maximized"]) {
@@ -519,10 +555,15 @@ fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
         return Some("Open Position and Open Centered both say where the window goes".to_owned());
     }
     if (position || centered) && maximized {
-        return Some("A position or centering makes the window float, Open Maximized asks for the opposite".to_owned());
+        return Some(
+            "A position or centering makes the window float, Open Maximized asks for the opposite"
+                .to_owned(),
+        );
     }
     if (position || centered) && container {
-        return Some("A container places the window, so it can't have a position or be centered".to_owned());
+        return Some(
+            "A container places the window, so it can't have a position or be centered".to_owned(),
+        );
     }
     None
 }
@@ -596,9 +637,11 @@ fn add_rule(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, app_id:
     let index = ctx.cfg.borrow_mut().add(&[], "window-rule", &[]);
     if !app_id.is_empty() {
         let node = format!("window-rule#{index}");
-        ctx.cfg
-            .borrow_mut()
-            .set_prop(&[node.as_str(), "match"], "app-id", Arg::Str(app_id.to_owned()));
+        ctx.cfg.borrow_mut().set_prop(
+            &[node.as_str(), "match"],
+            "app-id",
+            Arg::Str(app_id.to_owned()),
+        );
     }
     (ctx.changed)();
     let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
