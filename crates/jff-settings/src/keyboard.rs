@@ -104,7 +104,7 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
     hint.set_use_markup(false);
     hint.set_title("No Way to Switch Layouts");
     hint.set_subtitle(
-        "Pick a shortcut under Switching to Another Layout in the options below, like Alt+Shift",
+        "Show the options below and pick a shortcut under Switching to Another Layout, like Alt+Shift",
     );
     hint.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
     hint.add_css_class("error");
@@ -373,16 +373,68 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
     group.set_title("Options");
     group.set_description(Some(
-        "Extra behavior, like Caps Lock as Escape or a shortcut to switch layouts. Open a section to pick",
+        "Extra behavior, like Caps Lock as Escape or a shortcut to switch layouts. Show them, then open a section to pick",
     ));
+
+    // There are dozens of sections, so they stay folded away until asked for. The button says
+    // how many options are set, so nothing is hidden for good.
+    let toggle = gtk::ToggleButton::new();
+    toggle.add_css_class("flat");
+    toggle.set_valign(gtk::Align::Center);
+    let content = adw::ButtonContent::new();
+    toggle.set_child(Some(&content));
+    group.set_header_suffix(Some(&toggle));
+    let refresh = {
+        let (toggle, content, cfg) = (toggle.clone(), content.clone(), ctx.cfg.clone());
+        Rc::new(move || {
+            let shown = toggle.is_active();
+            let set = read_options(&cfg.borrow()).len();
+            let verb = if shown { "Hide Options" } else { "Show Options" };
+            content.set_label(&if set == 0 {
+                verb.to_owned()
+            } else {
+                format!("{verb} ({set} set)")
+            });
+            content.set_icon_name(if shown { "pan-up-symbolic" } else { "pan-down-symbolic" });
+        })
+    };
+    // an edit in a section changes the count
+    let ctx = Ctx {
+        cfg: ctx.cfg.clone(),
+        toast: ctx.toast.clone(),
+        changed: {
+            let (inner, refresh) = (ctx.changed.clone(), refresh.clone());
+            Rc::new(move || {
+                inner();
+                refresh();
+            })
+        },
+    };
+
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some("Search the Options"));
-    search.set_margin_bottom(6);
-    group.add(&search);
+    let list = gtk::ListBox::new();
+    list.set_selection_mode(gtk::SelectionMode::None);
+    list.add_css_class("boxed-list");
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    body.append(&search);
+    body.append(&list);
+    let revealer = gtk::Revealer::new();
+    revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
+    revealer.set_child(Some(&body));
+    group.add(&revealer);
+    {
+        let (revealer, refresh) = (revealer.clone(), refresh.clone());
+        toggle.connect_toggled(move |toggle| {
+            revealer.set_reveal_child(toggle.is_active());
+            refresh();
+        });
+    }
+    refresh();
 
     let mut rows: Vec<(adw::ExpanderRow, String)> = Vec::new();
     for (gi, g) in reg.groups.iter().enumerate() {
-        let row = option_group_row(ctx, reg, gi);
+        let row = option_group_row(&ctx, reg, gi);
         let mut haystack = format!("{} {}", g.item.name, g.item.description);
         for option in &g.options {
             haystack.push(' ');
@@ -390,7 +442,7 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
             haystack.push(' ');
             haystack.push_str(&option.description);
         }
-        group.add(&row);
+        list.append(&row);
         rows.push((row, haystack.to_lowercase()));
     }
     search.connect_search_changed(move |entry| {
