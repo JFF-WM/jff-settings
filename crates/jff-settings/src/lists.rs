@@ -344,15 +344,22 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
                 Some(name) if !name.is_empty() => name,
                 _ => "Unnamed".to_owned(),
             };
-            let matched = [("app-id", "App ID"), ("title", "Title"), ("tag", "Tag")]
-                .iter()
-                .find_map(
-                    |(key, label)| match cfg.get_prop(&[node.as_str(), "match"], key) {
-                        Some(Arg::Str(s)) => Some(format!("{label}: {s}")),
-                        _ => None,
-                    },
-                )
-                .unwrap_or_else(|| "Any Window".to_owned());
+            let matched = [
+                ("app-id", "App ID"),
+                ("title", "Title"),
+                ("tag", "Tag"),
+                ("not-app-id", "Not App ID"),
+                ("not-title", "Title Without"),
+                ("not-tag", "Not Tag"),
+            ]
+            .iter()
+            .find_map(
+                |(key, label)| match cfg.get_prop(&[node.as_str(), "match"], key) {
+                    Some(Arg::Str(s)) => Some(format!("{label}: {s}")),
+                    _ => None,
+                },
+            )
+            .unwrap_or_else(|| "Any Window".to_owned());
             format!("{named}, {matched}")
         };
         let expander = adw::ExpanderRow::new();
@@ -362,6 +369,7 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
         for row in crate::rules::match_rows(ctx, &root[0]) {
             expander.add_row(&row);
         }
+        expander.add_row(&crate::rules::any_section(ctx, &root[0]));
         for field in pages::container_rule_fields()
             .into_iter()
             .filter(|f| f.path.first() != Some(&"match"))

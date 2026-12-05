@@ -827,6 +827,22 @@ impl JffConfig {
         }
     }
 
+    /// Removes the node at `path` when nothing is left in it: no arguments, no properties and
+    /// no children. jff refuses an empty `match` and an empty `any`, so the rows that edit them
+    /// call this after they took something out. True when the node was removed.
+    pub fn remove_if_empty(&mut self, path: &[&str]) -> bool {
+        let empty = self.find(path).is_some_and(|node| {
+            node.entries().is_empty()
+                && node
+                    .children()
+                    .map_or(true, |children| children.nodes().is_empty())
+        });
+        if empty {
+            self.remove(path);
+        }
+        empty
+    }
+
     /// Removing a node puts jff's default back in charge.
     pub fn remove(&mut self, path: &[&str]) {
         let Some((first, rest)) = path.split_first() else {
@@ -1319,6 +1335,41 @@ mod tests {
         fs::write(dir.join("a.kdl"), "include \"./config.kdl\"\n").unwrap();
         fs::write(dir.join("config.kdl"), "include \"./a.kdl\"\n").unwrap();
         assert!(JffConfig::load_from(dir.join("config.kdl")).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn alternatives_of_any_are_read_and_pruned() {
+        let dir = temp("any");
+        fs::write(
+            dir.join("config.kdl"),
+            "window-rule { any { match app-id=\"a\"; match title=\"t\" not-tag=\"x\" } }\n",
+        )
+        .unwrap();
+        let mut cfg = JffConfig::load_from(dir.join("config.kdl")).unwrap();
+        let any = ["window-rule#0", "any"];
+        assert_eq!(cfg.count(&any, "match"), 2);
+        assert_eq!(
+            cfg.get_prop(&["window-rule#0", "any", "match#1"], "not-tag"),
+            Some(Arg::Str("x".into()))
+        );
+        // the last line of an alternative takes the alternative with it, the next one moves up
+        cfg.remove_prop(&["window-rule#0", "any", "match#0"], "app-id");
+        assert_eq!(cfg.count(&any, "match"), 1);
+        assert!(!cfg.remove_if_empty(&any));
+        cfg.remove_prop(&["window-rule#0", "any", "match#0"], "title");
+        cfg.remove_prop(&["window-rule#0", "any", "match#0"], "not-tag");
+        assert_eq!(cfg.count(&any, "match"), 0);
+        // jff refuses an `any` with nothing in it
+        assert!(cfg.remove_if_empty(&any));
+        assert!(!cfg.has(&any));
+        // a new alternative makes `any` again
+        cfg.set_prop(
+            &["window-rule#0", "any", "match#0"],
+            "app-id",
+            Arg::Str("b".into()),
+        );
+        assert_eq!(cfg.count(&any, "match"), 1);
         let _ = fs::remove_dir_all(&dir);
     }
 }

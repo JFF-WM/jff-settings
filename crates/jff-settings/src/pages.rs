@@ -68,7 +68,7 @@ pub enum Kind {
         max: i64,
         default: (i64, i64),
     },
-    /// Several short words on one line, like `keys "." ";"`. Empty removes the key.
+    /// Several short words on one line, like `keys "." ","`. Empty removes the key.
     Words,
     /// Three decimal numbers on one line, like `hdr-white-balance R G B`. Can be reset.
     Triple {
@@ -1642,10 +1642,13 @@ pub struct RuleSection {
     /// Starts unfolded.
     pub open: bool,
     pub fields: Vec<Field>,
+    /// Ends with the “Or Any of These” list (the `any { }` of the rule).
+    pub any: bool,
 }
 
 /// The rows of one `window-rule { }`, relative to that node, in sections. Only the first
-/// `match` line gets edited, a rule with several keeps the rest untouched. rules.rs gives the
+/// `match` line gets edited (and the alternatives of `any { }`, which rules.rs adds after the
+/// fields of the first section), a rule with several `match` lines keeps the rest untouched. rules.rs gives the
 /// app id, title, tag, display and container rows their pickers, the others are plain rows.
 pub fn rule_sections() -> Vec<RuleSection> {
     const CONTENT: &[(&str, &str)] = &[
@@ -1659,6 +1662,7 @@ pub fn rule_sections() -> Vec<RuleSection> {
             title: "Which Windows",
             subtitle: "Every line has to fit. With none, the rule fits every window",
             open: true,
+            any: true,
             fields: vec![
                 field(&["match"], "App", "Pick one of the open windows, or type its app id", Kind::Text)
                     .prop("app-id"),
@@ -1676,6 +1680,27 @@ pub fn rule_sections() -> Vec<RuleSection> {
                     Kind::Text,
                 )
                 .prop("tag"),
+                field(
+                    &["match"],
+                    "Not This App",
+                    "Every window but the ones of this app",
+                    Kind::Text,
+                )
+                .prop("not-app-id"),
+                field(
+                    &["match"],
+                    "Title Doesn't Contain",
+                    "A window whose title does not have this text in it",
+                    Kind::Text,
+                )
+                .prop("not-title"),
+                field(
+                    &["match"],
+                    "Doesn't Have Tag",
+                    "A window without this tag",
+                    Kind::Text,
+                )
+                .prop("not-tag"),
                 field(
                     &["match"],
                     "Dialogs",
@@ -1696,6 +1721,7 @@ pub fn rule_sections() -> Vec<RuleSection> {
             title: "Where It Opens",
             subtitle: "Display, workspace and container",
             open: false,
+            any: false,
             fields: vec![
                 text(&["open-on-output"], "Display"),
                 int(
@@ -1714,6 +1740,7 @@ pub fn rule_sections() -> Vec<RuleSection> {
             title: "Size and Position",
             subtitle: "How big the window is and where",
             open: false,
+            any: false,
             fields: vec![
                 field(
                     &["open-maximized"],
@@ -1759,6 +1786,7 @@ pub fn rule_sections() -> Vec<RuleSection> {
             title: "Appearance and Behavior",
             subtitle: "Set when the window opens",
             open: false,
+            any: false,
             fields: vec![
                 float(
                     &["opacity"],
@@ -1800,6 +1828,7 @@ pub fn rule_sections() -> Vec<RuleSection> {
             title: "HDR",
             subtitle: "Only on a display with HDR on",
             open: false,
+            any: false,
             fields: vec![
                 int(
                     &["sdr-white"],

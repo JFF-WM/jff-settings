@@ -3,18 +3,20 @@
 //! A rule is a folded row with a summary of what it does, and in it sections: which windows it
 //! fits, where they open, their size and position, how they look and behave. The app id, title,
 //! tag, display and container are picked from what jff reports through its control socket (the
-//! open windows and the connected displays), and can still be typed.
+//! open windows and the connected displays), and can still be typed. A line can also be turned
+//! around (`not-app-id`, `not-title`, `not-tag`), and an `any { }` list gives alternatives: the
+//! rule fits a window when its own lines do and one alternative does.
 //! Every row writes as it is changed, there is nothing to confirm.
 
 use crate::lists::{empty_state, flat_button, later, trash_button, Dynamic};
 use crate::pages::{self, Field};
-use crate::widgets::{build_row, clear, read_arg, text_entry, write_arg};
+use crate::widgets::{build_row, clear, read_arg, refs, text_entry, write_arg};
 use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
 use jff_settings_core::{ipc, modes, Arg, JffConfig};
 use libadwaita as adw;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// One thing a picker offers: what gets written, and how it is shown.
@@ -253,18 +255,20 @@ fn container_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
 /// An entry for the `match` property `key` of the rule `node` (`window-rule#2`), with a button
 /// that lists what can be picked.
 fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::EntryRow {
-    let path = vec![node.to_owned(), "match".to_owned()];
-    let row = text_entry(title, path, Some(key), ctx);
-    let source: Rc<dyn Fn() -> Vec<Suggestion>> = match key {
+    match_entry_at(ctx, vec![node.to_owned(), "match".to_owned()], key, title)
+}
+
+/// [`match_entry`] for any `match` node: `path` is the first one of a rule, or one alternative of
+/// its `any { }`. `key` may be a negated one (`not-title`), which offers what the plain one does.
+fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) -> adw::EntryRow {
+    let base = key.strip_prefix("not-").unwrap_or(key);
+    let row = text_entry(title, path.clone(), Some(key), ctx);
+    let source: Rc<dyn Fn() -> Vec<Suggestion>> = match base {
         "app-id" => Rc::new(app_suggestions),
         "title" => {
-            let (ctx, node) = (ctx.clone(), node.to_owned());
+            let ctx = ctx.clone();
             Rc::new(move || {
-                let app = match ctx
-                    .cfg
-                    .borrow()
-                    .get_prop(&[node.as_str(), "match"], "app-id")
-                {
+                let app = match ctx.cfg.borrow().get_prop(&refs(&path), "app-id") {
                     Some(Arg::Str(app)) if !app.is_empty() => Some(app),
                     _ => None,
                 };
@@ -276,7 +280,7 @@ fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::En
             Rc::new(move || tag_suggestions(&ctx.cfg.borrow()))
         }
     };
-    let (tooltip, empty) = match key {
+    let (tooltip, empty) = match base {
         "app-id" => (
             "Pick an App",
             "No open windows to pick from. Open the app first, or type its app id",
@@ -302,13 +306,299 @@ fn match_entry(ctx: &Ctx, node: &str, key: &'static str, title: &str) -> adw::En
     row
 }
 
-/// The app, title and tag rows of a rule. Container rules use them too.
+/// The app, title and tag rows of a rule, and the same turned around. Container rules use them
+/// too.
 pub(crate) fn match_rows(ctx: &Ctx, node: &str) -> Vec<gtk::Widget> {
     vec![
         match_entry(ctx, node, "app-id", "App").upcast(),
         match_entry(ctx, node, "title", "Title Contains").upcast(),
         match_entry(ctx, node, "tag", "Tag").upcast(),
+        match_entry(ctx, node, "not-app-id", "Not This App").upcast(),
+        match_entry(ctx, node, "not-title", "Title Doesn't Contain").upcast(),
+        match_entry(ctx, node, "not-tag", "Doesn't Have Tag").upcast(),
     ]
+}
+
+/// The `match` lines a rule's rows edit, as the static key they are written with.
+fn match_key(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "app-id" => "app-id",
+        "title" => "title",
+        "tag" => "tag",
+        "not-app-id" => "not-app-id",
+        "not-title" => "not-title",
+        "not-tag" => "not-tag",
+        _ => return None,
+    })
+}
+
+// the `any { }` of a rule
+
+/// The lines an alternative of `any { }` is edited with, and what each is called.
+const ALTERNATIVE_ROWS: [(&str, &str); 6] = [
+    ("app-id", "App"),
+    ("title", "Title Contains"),
+    ("tag", "Tag"),
+    ("not-app-id", "Not This App"),
+    ("not-title", "Title Doesn't Contain"),
+    ("not-tag", "Doesn't Have Tag"),
+];
+
+/// What the `any { }` of one rule shows: a folded row for each alternative, with the lines
+/// inside it, and a button that adds one.
+///
+/// An alternative is a `match` line inside `any`, and jff refuses an empty one (and an empty
+/// `any`), so one only exists in the config once it has a line. A new, empty alternative is on
+/// show but has no node yet (`pending`), and one whose last line is cleared goes away.
+struct Alternatives {
+    /// The rule: `window-rule#2`, or `container-rule#0`.
+    node: String,
+    expander: adw::ExpanderRow,
+    /// What the rows write with: its `changed` also looks at the alternatives afterwards.
+    ctx: RefCell<Option<Ctx>>,
+    /// What the last fill put in the expander, so the next one can take it out.
+    rows: RefCell<Vec<gtk::Widget>>,
+    /// The folded rows and the alternative each stands for, to say what it fits.
+    titled: RefCell<Vec<(adw::ExpanderRow, usize)>>,
+    add: RefCell<Option<gtk::MenuButton>>,
+    /// How many alternatives the config had at the last fill.
+    shown: Cell<usize>,
+    pending: Cell<bool>,
+}
+
+fn alternative_path(node: &str, index: usize) -> Vec<String> {
+    vec![node.to_owned(), "any".to_owned(), format!("match#{index}")]
+}
+
+fn alternative_count(cfg: &JffConfig, node: &str) -> usize {
+    cfg.count(&[node, "any"], "match")
+}
+
+/// What one `match` line asks, in words, for the folded rows.
+fn match_phrases(cfg: &JffConfig, path: &[&str]) -> Vec<String> {
+    let text = |key: &str| match cfg.get_prop(path, key) {
+        Some(Arg::Str(s)) if !s.is_empty() => Some(s),
+        _ => None,
+    };
+    let mut out: Vec<String> = Vec::new();
+    if let Some(app) = text("app-id") {
+        out.push(app);
+    }
+    if let Some(app) = text("not-app-id") {
+        out.push(format!("not {app}"));
+    }
+    if let Some(title) = text("title") {
+        out.push(format!("title has “{title}”"));
+    }
+    if let Some(title) = text("not-title") {
+        out.push(format!("title lacks “{title}”"));
+    }
+    if let Some(tag) = text("tag") {
+        out.push(format!("tagged {tag}"));
+    }
+    if let Some(tag) = text("not-tag") {
+        out.push(format!("not tagged {tag}"));
+    }
+    match cfg.get_prop(path, "dialog") {
+        Some(Arg::Bool(true)) => out.push("dialogs".to_owned()),
+        Some(Arg::Bool(false)) => out.push("not dialogs".to_owned()),
+        _ => {}
+    }
+    match cfg.get_prop(path, "restored") {
+        Some(Arg::Bool(true)) => out.push("restored windows".to_owned()),
+        Some(Arg::Bool(false)) => out.push("not restored windows".to_owned()),
+        _ => {}
+    }
+    out
+}
+
+fn alternative_title(cfg: &JffConfig, node: &str, index: usize) -> String {
+    let at = format!("match#{index}");
+    let phrases = match_phrases(cfg, &[node, "any", at.as_str()]);
+    if phrases.is_empty() {
+        "Empty Alternative".to_owned()
+    } else {
+        phrases.join(" + ")
+    }
+}
+
+/// The “Or Any of These” row of the rule or container rule `node`.
+pub(crate) fn any_section(base: &Ctx, node: &str) -> gtk::Widget {
+    let expander = adw::ExpanderRow::new();
+    expander.set_use_markup(false);
+    expander.set_title("Or Any of These");
+    let state = Rc::new(Alternatives {
+        node: node.to_owned(),
+        expander: expander.clone(),
+        ctx: RefCell::new(None),
+        rows: RefCell::default(),
+        titled: RefCell::default(),
+        add: RefCell::new(None),
+        shown: Cell::new(0),
+        pending: Cell::new(false),
+    });
+    let ctx = Ctx {
+        cfg: base.cfg.clone(),
+        toast: base.toast.clone(),
+        changed: {
+            let (changed, state) = (base.changed.clone(), Rc::downgrade(&state));
+            Rc::new(move || {
+                changed();
+                if let Some(state) = state.upgrade() {
+                    after_alternative_edit(&state);
+                }
+            })
+        },
+    };
+    *state.ctx.borrow_mut() = Some(ctx);
+    fill_alternatives(&state);
+    expander.upcast()
+}
+
+fn fill_alternatives(state: &Rc<Alternatives>) {
+    let Some(ctx) = state.ctx.borrow().clone() else {
+        return;
+    };
+    for row in state.rows.borrow_mut().drain(..) {
+        state.expander.remove(&row);
+    }
+    state.titled.borrow_mut().clear();
+    let count = alternative_count(&ctx.cfg.borrow(), &state.node);
+    state.shown.set(count);
+    for index in 0..count + usize::from(state.pending.get()) {
+        let row = alternative_row(state, &ctx, index);
+        state.expander.add_row(&row);
+        state.rows.borrow_mut().push(row.upcast());
+    }
+
+    let add_row = adw::ActionRow::new();
+    add_row.set_use_markup(false);
+    add_row.set_title("Add an Alternative");
+    add_row.set_subtitle("Pick one of the open apps, or start empty");
+    let add = picker_button(
+        "list-add-symbolic",
+        "Add an Alternative",
+        "",
+        Rc::new(|| {
+            let mut all = vec![suggestion("", "Empty Alternative", "Start from nothing")];
+            all.extend(app_suggestions());
+            all
+        }),
+        {
+            let (state, ctx) = (state.clone(), ctx.clone());
+            Rc::new(move |value: &str| add_alternative(&state, &ctx, value))
+        },
+    );
+    // one empty alternative at a time: it takes the place the next one would
+    add.set_sensitive(!state.pending.get());
+    add_row.add_suffix(&add);
+    *state.add.borrow_mut() = Some(add);
+    state.expander.add_row(&add_row);
+    state.rows.borrow_mut().push(add_row.upcast());
+    describe_alternatives(state);
+}
+
+fn alternative_row(state: &Rc<Alternatives>, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
+    let row = adw::ExpanderRow::new();
+    row.set_use_markup(false);
+    row.set_title(&alternative_title(&ctx.cfg.borrow(), &state.node, index));
+    row.set_subtitle(if index == 0 { "One of" } else { "Or" });
+    // the empty one that was just added starts unfolded
+    row.set_expanded(index >= state.shown.get());
+    let path = alternative_path(&state.node, index);
+    for (key, title) in ALTERNATIVE_ROWS {
+        row.add_row(&match_entry_at(ctx, path.clone(), key, title));
+    }
+    let remove_row = adw::ActionRow::new();
+    remove_row.set_use_markup(false);
+    remove_row.set_title("Remove This Alternative");
+    let remove = trash_button("Remove This Alternative");
+    {
+        let (state, ctx) = (state.clone(), ctx.clone());
+        remove.connect_clicked(move |_| {
+            if index < state.shown.get() {
+                ctx.cfg
+                    .borrow_mut()
+                    .remove(&refs(&alternative_path(&state.node, index)));
+                (ctx.changed)();
+            } else {
+                state.pending.set(false);
+                let state = state.clone();
+                later(move || fill_alternatives(&state));
+            }
+        });
+    }
+    remove_row.add_suffix(&remove);
+    row.add_row(&remove_row);
+    state.titled.borrow_mut().push((row.clone(), index));
+    row
+}
+
+/// The add button: an app writes a first line at once, “Empty Alternative” shows an empty one.
+fn add_alternative(state: &Rc<Alternatives>, ctx: &Ctx, app_id: &str) {
+    if app_id.is_empty() {
+        state.pending.set(true);
+        let state = state.clone();
+        later(move || fill_alternatives(&state));
+        return;
+    }
+    let index = alternative_count(&ctx.cfg.borrow(), &state.node);
+    ctx.cfg.borrow_mut().set_prop(
+        &refs(&alternative_path(&state.node, index)),
+        "app-id",
+        Arg::Str(app_id.to_owned()),
+    );
+    (ctx.changed)();
+}
+
+/// After every edit of an alternative: drop an `any` with nothing in it (jff refuses it), and
+/// rebuild the rows when an alternative came or went, so that each row points at its own node.
+fn after_alternative_edit(state: &Rc<Alternatives>) {
+    let Some(ctx) = state.ctx.borrow().clone() else {
+        return;
+    };
+    let count = {
+        let mut cfg = ctx.cfg.borrow_mut();
+        cfg.remove_if_empty(&[state.node.as_str(), "any"]);
+        alternative_count(&cfg, &state.node)
+    };
+    let shown = state.shown.get();
+    if count > shown {
+        if state.pending.replace(false) {
+            // the empty alternative got its first line, its row is the new one
+            state.shown.set(count);
+            if let Some(add) = state.add.borrow().as_ref() {
+                add.set_sensitive(true);
+            }
+        } else {
+            // one was added from the list, it has no row yet
+            let state = state.clone();
+            later(move || fill_alternatives(&state));
+        }
+    } else if count < shown {
+        // one lost its last line, the rows after it have moved up
+        let state = state.clone();
+        later(move || fill_alternatives(&state));
+    }
+    describe_alternatives(state);
+}
+
+/// The titles of the folded alternatives and what the whole list says.
+fn describe_alternatives(state: &Rc<Alternatives>) {
+    let Some(ctx) = state.ctx.borrow().clone() else {
+        return;
+    };
+    let cfg = ctx.cfg.borrow();
+    for (row, index) in state.titled.borrow().iter() {
+        row.set_title(&alternative_title(&cfg, &state.node, *index));
+    }
+    state
+        .expander
+        .set_subtitle(&match alternative_count(&cfg, &state.node) {
+            0 => "None. The rule fits whatever its other lines fit".to_owned(),
+            1 => "The window has to fit this one too".to_owned(),
+            n => format!("The window has to fit one of these {n}"),
+        });
 }
 
 /// `open-on-output`: Default, the display with the pointer, and every display jff knows.
@@ -417,12 +707,8 @@ fn container_row(ctx: &Ctx, root: &[String], title: &str) -> gtk::Widget {
 
 fn field_row(field: &Field, root: &[String], ctx: &Ctx) -> gtk::Widget {
     match (field.path, field.prop) {
-        (["match"], Some(key)) if matches!(key, "app-id" | "title" | "tag") => {
-            let key: &'static str = match key {
-                "app-id" => "app-id",
-                "title" => "title",
-                _ => "tag",
-            };
+        (["match"], Some(key)) if match_key(key).is_some() => {
+            let key = match_key(key).unwrap_or("tag");
             match_entry(ctx, &root[0], key, field.title).upcast()
         }
         (["open-on-output"], None) => display_row(ctx, root),
@@ -439,31 +725,19 @@ fn pretty_flag(cfg: &JffConfig, node: &str, key: &str) -> bool {
 
 /// What the rule fits, and what it does, for the folded row.
 fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
-    let prop = |key: &str| match cfg.get_prop(&[node, "match"], key) {
-        Some(Arg::Str(s)) if !s.is_empty() => Some(s),
-        _ => None,
-    };
-    let mut who: Vec<String> = Vec::new();
-    if let Some(app) = prop("app-id") {
-        who.push(app);
-    }
-    if let Some(title) = prop("title") {
-        who.push(format!("title has “{title}”"));
-    }
-    if let Some(tag) = prop("tag") {
-        who.push(format!("tagged {tag}"));
-    }
-    if matches!(
-        cfg.get_prop(&[node, "match"], "dialog"),
-        Some(Arg::Bool(true))
-    ) {
-        who.push("dialogs".to_owned());
-    }
-    if matches!(
-        cfg.get_prop(&[node, "match"], "restored"),
-        Some(Arg::Bool(true))
-    ) {
-        who.push("restored windows".to_owned());
+    let mut who = match_phrases(cfg, &[node, "match"]);
+    // `any { }`: one of the alternatives has to fit too
+    let alternatives: Vec<String> = (0..alternative_count(cfg, node))
+        .map(|index| {
+            let at = format!("match#{index}");
+            match_phrases(cfg, &[node, "any", at.as_str()]).join(" + ")
+        })
+        .filter(|text| !text.is_empty())
+        .collect();
+    match alternatives.as_slice() {
+        [] => {}
+        [one] => who.push(one.clone()),
+        many => who.push(format!("({})", many.join(" or "))),
     }
     let title = if who.is_empty() {
         "Every Window".to_owned()
@@ -611,7 +885,7 @@ pub fn rules_page(base: &Ctx) -> gtk::Widget {
     let page = adw::PreferencesPage::new();
     let list = Dynamic::new(
         "Window Rules",
-        "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list",
+        "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list. A window that changes its title later is checked again for its tag, look and container",
     );
 
     let add_button = picker_button(
@@ -694,6 +968,9 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
             part.set_expanded(section.open);
             for field in &section.fields {
                 part.add_row(&field_row(field, &root, ctx));
+            }
+            if section.any {
+                part.add_row(&any_section(ctx, &node));
             }
             expander.add_row(&part);
         }
