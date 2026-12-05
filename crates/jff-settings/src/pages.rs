@@ -68,6 +68,8 @@ pub enum Kind {
         max: i64,
         default: (i64, i64),
     },
+    /// Several short words on one line, like `keys "." ";"`. Empty removes the key.
+    Words,
     /// Three decimal numbers on one line, like `hdr-white-balance R G B`. Can be reset.
     Triple {
         min: f64,
@@ -100,6 +102,8 @@ pub struct TextList {
     pub add: &'static str,
     /// One line is several words (a program plus arguments) instead of a single string.
     pub words: bool,
+    /// With `words`, a word that is a whole number is written as a number, not a string.
+    pub numbers: bool,
 }
 
 pub struct Group {
@@ -175,31 +179,31 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "effects",
             title: "Effects",
-            keywords: "blur animation fade zoom slide",
+            keywords: "blur animation fade zoom slide layer radius panel corners",
             body: Body::Groups(effects()),
         },
         Page {
             id: "multitasking",
             title: "Multitasking",
-            keywords: "workspaces hot corner overview switcher alt tab wall drag maximize focus follows mouse warp zoom magnifier freeze edge close kill unresponsive clipboard history",
+            keywords: "workspaces hot corner overview switcher alt tab wall drag follow window maximize focus follows mouse warp zoom magnifier freeze sigstop edge close kill unresponsive clipboard history",
             body: Body::Groups(multitasking()),
         },
         Page {
             id: "containers",
             title: "Containers",
-            keywords: "tiling groups tile layout name match app id title tag remember hide behind",
+            keywords: "tiling groups tile layout name match app id title tag remember hide behind template spawn run apps group",
             body: Body::Containers,
         },
         Page {
             id: "keyboard",
             title: "Keyboard",
-            keywords: "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys",
+            keywords: "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys accents accented letters emoji picker spell spelling grammar suggestions languagetool hunspell dictionary tap hold layer qmk home row",
             body: Body::Keyboard(keyboard()),
         },
         Page {
             id: "pointer",
             title: "Mouse & Touchpad",
-            keywords: "cursor theme size hide typing pointer input tap click scroll natural acceleration speed profile flat adaptive left handed middle emulation device libinput typing external",
+            keywords: "cursor theme size hide typing pointer input tap click scroll natural acceleration speed profile flat adaptive left handed middle emulation device libinput typing external touchscreen touch map output",
             body: Body::Pointer,
         },
         Page {
@@ -211,7 +215,7 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "rules",
             title: "Window Rules",
-            keywords: "match app id title tag dialog floating size workspace open display monitor output position centered opacity sticky always on top content type game video container",
+            keywords: "match app id title tag dialog floating size workspace open display monitor output position centered opacity sticky always on top content type game video container live suggest spelling",
             body: Body::Rules,
         },
         Page {
@@ -322,6 +326,10 @@ fn flag(
     field(path, title, subtitle, Kind::Flag { default })
 }
 
+fn words(path: &'static [&'static str], title: &'static str, subtitle: &'static str) -> Field {
+    field(path, title, subtitle, Kind::Words)
+}
+
 fn text(path: &'static [&'static str], title: &'static str) -> Field {
     field(path, title, "", Kind::Text)
 }
@@ -425,6 +433,7 @@ fn list(
         item,
         add,
         words: false,
+        numbers: false,
     }
 }
 
@@ -617,6 +626,18 @@ fn effects() -> Vec<Group> {
                 "Panel Namespace",
                 "Add a Panel Namespace",
             ),
+            TextList {
+                description: "A radius for every panel, like 16, or a namespace and a radius, like JFShell-Bottom 16. The namespace wins",
+                words: true,
+                numbers: true,
+                ..list(
+                    &["blur"],
+                    "layer-radius",
+                    "Corner Radius Behind Panels",
+                    "Radius, or Namespace and Radius",
+                    "Add a Radius",
+                )
+            },
             list(
                 &["blur"],
                 "ignore-window",
@@ -725,6 +746,12 @@ fn multitasking() -> Vec<Group> {
                     "Minimize Windows When Freezing",
                     "The Freeze Window shortcut minimizes the window first, so a frozen app is out of sight. Unminimizing or maximizing it thaws it",
                     false,
+                ),
+                flag(
+                    &["freeze-sigstop-fallback"],
+                    "Stop Apps With a Signal When Freezing Can't",
+                    "Apps that share a cgroup with other things, like games started by Steam, can't be frozen cleanly. Off makes the shortcut refuse and say why",
+                    true,
                 ),
                 flag(
                     &["freeze-toast"],
@@ -953,6 +980,12 @@ fn multitasking() -> Vec<Group> {
                     "",
                     true,
                 ),
+                flag(
+                    &["workspace-wall", "follow-window"],
+                    "Follow the Dropped Window",
+                    "Shows the workspace the window was dropped on and focuses it. Off only sends it",
+                    true,
+                ),
             ],
         )
         .gated(),
@@ -1145,6 +1178,133 @@ fn keyboard() -> Vec<Group> {
             )],
         ),
         group(
+            "Accents",
+            vec![
+                enable(&["keyboard", "accent-picker"], "Accents on Press and Hold", true),
+                int(
+                    &["keyboard", "accent-picker", "hold-ms"],
+                    "Hold Time",
+                    "Milliseconds a letter is held before its accents show",
+                    50,
+                    5_000,
+                    350,
+                ),
+            ],
+        )
+        .described("Hold a letter in a text field to pick an accented one with 1 to 9 or the arrows. While it is on, jff repeats held keys itself. Games get every key straight through")
+        .gated()
+        .lists(vec![TextList {
+            description: "A letter and its accents, at most nine. It replaces the built-in ones for that letter",
+            words: true,
+            ..list(
+                &["keyboard", "accent-picker"],
+                "letter",
+                "Letters",
+                "Letter and Accents",
+                "Add a Letter, like e è é ê",
+            )
+        }]),
+        group(
+            "Emoji Picker",
+            vec![
+                enable(&["keyboard", "emoji-picker"], "Emoji Picker", true),
+                int(
+                    &["keyboard", "emoji-picker", "columns"],
+                    "Columns",
+                    "",
+                    1,
+                    32,
+                    8,
+                ),
+                int(
+                    &["keyboard", "emoji-picker", "max-results"],
+                    "Most Results",
+                    "",
+                    1,
+                    5_000,
+                    48,
+                ),
+                flag(
+                    &["keyboard", "emoji-picker", "preedit"],
+                    "Show the Search in the Field",
+                    "The search text appears underlined in the text field",
+                    true,
+                ),
+                words(
+                    &["keyboard", "emoji-picker", "keys"],
+                    "Keys That Open It",
+                    "One character each, with Super held. The default is . ;",
+                ),
+            ],
+        )
+        .described("Super and a key opens a search grid at the text cursor")
+        .gated(),
+        group(
+            "Spell Suggestions",
+            vec![
+                enable(&["keyboard", "spell-suggest"], "Spell Suggestions", true),
+                words(
+                    &["keyboard", "spell-suggest", "keys"],
+                    "Keys That Ask",
+                    "One character each, with Super held. The default is /",
+                ),
+                int(
+                    &["keyboard", "spell-suggest", "max-results"],
+                    "Most Suggestions",
+                    "From 1 to 9",
+                    1,
+                    9,
+                    5,
+                ),
+                pick(
+                    &["keyboard", "spell-suggest", "backend"],
+                    "Where Suggestions Come From",
+                    "Automatic picks Command or LanguageTool when one is set, a word list otherwise",
+                    &[
+                        ("dictionary", "Word List"),
+                        ("command", "Command"),
+                        ("languagetool", "LanguageTool"),
+                    ],
+                    "Automatic",
+                ),
+                text(&["keyboard", "spell-suggest", "dictionary"], "Word List File"),
+                text(
+                    &["keyboard", "spell-suggest", "command"],
+                    "Command, like hunspell -d en_US -a",
+                ),
+                text(
+                    &["keyboard", "spell-suggest", "url"],
+                    "LanguageTool Address, like http://127.0.0.1:8081",
+                ),
+                text(
+                    &["keyboard", "spell-suggest", "language"],
+                    "Language, like en-US",
+                ),
+                int(
+                    &["keyboard", "spell-suggest", "live-delay-ms"],
+                    "Live Suggestion Delay",
+                    "Milliseconds of typing pause before a window with Live Spell Suggestions asks",
+                    100,
+                    10_000,
+                    700,
+                ),
+                choice(
+                    &["keyboard", "spell-suggest", "live-modifier"],
+                    "Live Suggestion Modifier",
+                    "Held with a number, Enter or the arrows to use a live row. Pick one no shortcut uses",
+                    &[
+                        ("alt", "Alt"),
+                        ("ctrl", "Ctrl"),
+                        ("shift", "Shift"),
+                        ("super", "Super"),
+                    ],
+                    "alt",
+                ),
+            ],
+        )
+        .described("Nothing is read or looked up until the key is pressed. Needs an app that sends the text around its cursor, like GTK, Qt and browsers")
+        .gated(),
+        group(
             "Advanced",
             vec![text(&["keyboard", "xkb", "rules"], "Rules File")],
         ),
@@ -1170,6 +1330,7 @@ fn startup() -> Vec<Group> {
             item: "Program",
             add: "Add a Program and Its Arguments",
             words: true,
+            numbers: false,
         }]),
         group("", Vec::new()).lists(vec![TextList {
             description: "Run through the shell, so pipes and variables work",
@@ -1619,6 +1780,12 @@ pub fn rule_sections() -> Vec<RuleSection> {
                     "Shown on every workspace of its display",
                     false,
                 ),
+                flag(
+                    &["live-suggest"],
+                    "Live Spell Suggestions",
+                    "Asks for suggestions by itself when typing pauses. Needs Spell Suggestions on the Keyboard page",
+                    false,
+                ),
                 pick(
                     &["content-type"],
                     "Content Type",
@@ -1838,6 +2005,29 @@ pub fn container_rule_fields() -> Vec<Field> {
         text(&["name"], "Container Name"),
         text(&["layout"], "Saved Layout to Apply"),
     ]
+}
+
+/// Rows for one `key` of `keyboard { tap-hold { } }`, relative to that node.
+pub fn tap_hold_key_fields() -> Vec<Field> {
+    vec![
+        text(&["tap"], "Key Sent on a Tap, the Key Itself When Empty"),
+        text(&["hold"], "Key Held While Held"),
+        text(&["hold-layer"], "Layer Held While Held"),
+        int(
+            &["term-ms"],
+            "Hold Time",
+            "Milliseconds before a press counts as a hold. Too low and a game's jump key turns into a hold",
+            20,
+            2_000,
+            200,
+        )
+        .optional(),
+    ]
+}
+
+/// Rows for one `touchscreen` of `input { }`, relative to that node.
+pub fn touchscreen_fields() -> Vec<Field> {
+    vec![text(&["map-to-output"], "Display, like DP-1")]
 }
 
 /// Rows for the cursor.

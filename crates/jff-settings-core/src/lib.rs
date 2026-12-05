@@ -52,6 +52,11 @@ binds {
     Alt+Shift+R { reload-config; }
     Ctrl+Alt+BackSpace { quit; }
     Super+Escape { toggle-shortcuts-inhibit; }
+    Super+equal { zoom-in; }
+    Super+minus { zoom-out; }
+    Super+0 { zoom-reset; }
+    XF86MonBrightnessUp { brightness-up; }
+    XF86MonBrightnessDown { brightness-down; }
     Alt+1 { workspace 1; }
     Alt+2 { workspace 2; }
     Alt+3 { workspace 3; }

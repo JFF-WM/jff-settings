@@ -13,6 +13,15 @@ pub enum ArgKind {
     Line,
     /// workspace number, from 1
     Number,
+    /// optional step in percent, 1 to 100 (brightness-up)
+    Step,
+}
+
+impl ArgKind {
+    /// The arguments may be left out.
+    pub fn optional(self) -> bool {
+        matches!(self, ArgKind::None | ArgKind::Step)
+    }
 }
 
 /// All the actions jff knows, written the way they go inside bind { }.
@@ -46,6 +55,8 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("toggle-shortcuts-inhibit", ArgKind::None),
     ("toggle-stats", ArgKind::None),
     ("toggle-freeze", ArgKind::None),
+    ("brightness-up", ArgKind::Step),
+    ("brightness-down", ArgKind::Step),
     ("zoom-in", ArgKind::None),
     ("zoom-out", ArgKind::None),
     ("zoom-reset", ArgKind::None),
@@ -98,6 +109,13 @@ pub fn action_args(action: &str, text: &str) -> Result<Vec<Arg>, String> {
         ArgKind::Number => match text.trim().parse::<i64>() {
             Ok(n) if n >= 1 => Ok(vec![Arg::Int(n)]),
             _ => Err(format!("{action} takes a workspace number from 1")),
+        },
+        ArgKind::Step => match text.trim() {
+            "" => Ok(Vec::new()),
+            step => match step.parse::<i64>() {
+                Ok(n) if (1..=100).contains(&n) => Ok(vec![Arg::Int(n)]),
+                _ => Err(format!("{action} takes a step from 1 to 100, or nothing")),
+            },
         },
     }
 }

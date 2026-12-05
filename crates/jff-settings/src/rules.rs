@@ -504,6 +504,7 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
         ("floating", "floating"),
         ("always-on-top", "always on top"),
         ("sticky", "on every workspace"),
+        ("live-suggest", "live spell suggestions"),
     ] {
         if pretty_flag(cfg, node, key) {
             does.push(text.to_owned());

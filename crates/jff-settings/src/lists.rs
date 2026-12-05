@@ -100,12 +100,15 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         }
     };
     let to_args = {
-        let words = spec.words;
+        let (words, numbers) = (spec.words, spec.numbers);
         move |text: &str| -> Vec<Arg> {
             if words {
                 actions::split_words(text)
                     .into_iter()
-                    .map(Arg::Str)
+                    .map(|w| match w.parse::<i64>() {
+                        Ok(n) if numbers => Arg::Int(n),
+                        _ => Arg::Str(w),
+                    })
                     .collect()
             } else {
                 vec![Arg::Str(text.trim().to_owned())]
@@ -124,7 +127,11 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         let text = if spec.words {
             let strings: Vec<String> = current
                 .iter()
-                .filter_map(|a| a.as_str().map(str::to_owned))
+                .filter_map(|a| match a {
+                    Arg::Str(s) => Some(s.clone()),
+                    Arg::Int(n) if spec.numbers => Some(n.to_string()),
+                    _ => None,
+                })
                 .collect();
             actions::join_words(&strings)
         } else {
@@ -200,6 +207,7 @@ pub fn pointer_page(ctx: &Ctx) -> gtk::Widget {
     );
 
     build_groups(&page, &pages::cursor_groups(), &[], ctx);
+    page.add(&crate::extras::touchscreen_group(ctx));
 
     let list = Dynamic::new(
         "Single Devices",
@@ -296,6 +304,7 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
 pub fn containers_page(ctx: &Ctx) -> gtk::Widget {
     let page = adw::PreferencesPage::new();
     build_groups(&page, &pages::container_groups(), &[], ctx);
+    page.add(&crate::extras::template_group(ctx));
     let list = Dynamic::new(
         "Container Rules",
         "The first rule that fits a window decides its container. Only the first match line of a rule is shown, any others are left alone",
@@ -519,6 +528,11 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
     let args_row = entry("Arguments");
     args_row.set_text(&args_text);
     args_row.set_visible(actions::kind_of(&action) != ArgKind::None);
+    args_row.set_title(if actions::kind_of(&action) == ArgKind::Step {
+        "Step in Percent, Optional"
+    } else {
+        "Arguments"
+    });
 
     // action and arguments get written together, and only if they make sense together
     let write = {
@@ -555,7 +569,12 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
                 return;
             };
             args_row.set_visible(*kind != ArgKind::None);
-            if *kind == ArgKind::None || !args_row.text().is_empty() {
+            args_row.set_title(if *kind == ArgKind::Step {
+                "Step in Percent, Optional"
+            } else {
+                "Arguments"
+            });
+            if kind.optional() || !args_row.text().is_empty() {
                 write(*name);
             } else {
                 args_row.add_css_class("error");

@@ -4,7 +4,7 @@ use crate::pages::{Field, Group, Kind};
 use crate::{lists, Ctx};
 use adw::prelude::*;
 use gtk4 as gtk;
-use jff_settings_core::{modes, Arg, JffConfig};
+use jff_settings_core::{actions, modes, Arg, JffConfig};
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -729,6 +729,35 @@ pub fn build_row(
             (row.upcast(), true)
         }
         Kind::Text => (text_row(field.title, path, prop, ctx), true),
+        Kind::Words => {
+            let row = adw::EntryRow::new();
+            row.set_title(field.title);
+            if !field.subtitle.is_empty() {
+                row.set_tooltip_text(Some(field.subtitle));
+            }
+            let words: Vec<String> = ctx
+                .cfg
+                .borrow()
+                .args(&refs(&path))
+                .iter()
+                .filter_map(|a| a.as_str().map(str::to_owned))
+                .collect();
+            row.set_text(&actions::join_words(&words));
+            let ctx = ctx.clone();
+            row.connect_changed(move |r| {
+                let words = actions::split_words(&r.text());
+                let mut cfg = ctx.cfg.borrow_mut();
+                if words.is_empty() {
+                    cfg.remove(&refs(&path));
+                } else {
+                    let args: Vec<Arg> = words.into_iter().map(Arg::Str).collect();
+                    cfg.set_args(&refs(&path), &args);
+                }
+                drop(cfg);
+                (ctx.changed)();
+            });
+            (row.upcast(), true)
+        }
         Kind::Mode => (mode_row(field, root, path, prop, ctx), true),
         Kind::Scale => (scale_row(field, path, ctx), true),
         Kind::Color { default, optional } => {

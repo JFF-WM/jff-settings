@@ -6,6 +6,7 @@
 //! writes those strings, a layout and its variant are the same position in the first two. With
 //! no registry on the system the page falls back to text entries.
 
+use crate::extras;
 use crate::lists::{empty_state, flat_button, later, trash_button, Dynamic};
 use crate::pages::{self, Group};
 use crate::rules::{picker_popover, suggestion, Suggestion};
@@ -95,6 +96,9 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
         let page = adw::PreferencesPage::new();
         build_groups(&page, &pages::keyboard_text_fallback(), &[], base);
         build_groups(&page, groups, &[], base);
+        for group in extras::tap_hold_groups(base) {
+            page.add(&group);
+        }
         return page.upcast();
     };
     let reg = Rc::new(reg);
@@ -160,6 +164,9 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
 
     // typing, hotkeys, rules file
     build_groups(&page, groups, &[], &ctx);
+    for group in extras::tap_hold_groups(&ctx) {
+        page.add(&group);
+    }
 
     // model
     let hardware = adw::PreferencesGroup::new();
@@ -389,13 +396,21 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
         Rc::new(move || {
             let shown = toggle.is_active();
             let set = read_options(&cfg.borrow()).len();
-            let verb = if shown { "Hide Options" } else { "Show Options" };
+            let verb = if shown {
+                "Hide Options"
+            } else {
+                "Show Options"
+            };
             content.set_label(&if set == 0 {
                 verb.to_owned()
             } else {
                 format!("{verb} ({set} set)")
             });
-            content.set_icon_name(if shown { "pan-up-symbolic" } else { "pan-down-symbolic" });
+            content.set_icon_name(if shown {
+                "pan-up-symbolic"
+            } else {
+                "pan-down-symbolic"
+            });
         })
     };
     // an edit in a section changes the count
