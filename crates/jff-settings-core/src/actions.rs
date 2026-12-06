@@ -75,6 +75,8 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("container-prev", ArgKind::None),
     ("container-drag", ArgKind::None),
     ("container-eject", ArgKind::None),
+    // shows the focused window's container as tabs, or tiles it again
+    ("container-tabs", ArgKind::None),
     ("save-container-layout", ArgKind::Line),
     ("apply-container-layout", ArgKind::Line),
     ("forward-key", ArgKind::Line),
@@ -210,4 +212,26 @@ pub fn valid_combo(combo: &str) -> Result<(), String> {
         return Err("The key combination is missing its key, like Alt+Return".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn container_tabs_is_a_bind_without_arguments() {
+        assert!(ACTIONS.iter().any(|(name, _)| *name == "container-tabs"));
+        assert_eq!(kind_of("container-tabs"), ArgKind::None);
+        assert_eq!(action_args("container-tabs", ""), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn no_action_is_listed_twice() {
+        for (i, (name, _)) in ACTIONS.iter().enumerate() {
+            assert!(
+                ACTIONS[..i].iter().all(|(other, _)| other != name),
+                "{name} twice"
+            );
+        }
+    }
 }

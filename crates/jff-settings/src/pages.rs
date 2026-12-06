@@ -191,7 +191,7 @@ pub fn build() -> Vec<Page> {
         Page {
             id: "containers",
             title: "Containers",
-            keywords: "tiling groups tile layout name match app id title tag remember hide behind template spawn run apps group",
+            keywords: "tiling groups tile layout name match app id title tag remember hide behind template spawn run apps group tabs tabbed tab strip bottom snap position left right top height width gap corner colors title bar",
             body: Body::Containers,
         },
         Page {
@@ -2000,14 +2000,20 @@ pub fn mouse_groups() -> Vec<Group> {
     }]
 }
 
-/// The `tiling-containers` switch.
+/// The `tiling-containers` switch, and the `tabs { }` strip of a container shown as tabs.
 pub fn container_groups() -> Vec<Group> {
+    const TAB_POSITION: &[(&str, &str)] = &[
+        ("left", "Left"),
+        ("right", "Right"),
+        ("top", "Top"),
+        ("bottom", "Bottom"),
+    ];
     vec![group(
         "Tiling Containers",
         vec![flag(
             &["tiling-containers"],
             "Tiling Containers",
-            "Groups of windows that tile among themselves. Needed by container rules, Open in Container and the container shortcuts",
+            "Groups of windows that tile among themselves. Needed by container rules, Open in Container, tabs and the container shortcuts",
             true,
         ),
         flag(
@@ -2022,6 +2028,62 @@ pub fn container_groups() -> Vec<Group> {
             "While a container has the keyboard, the gaps between its tiles show the wallpaper",
             true,
         )],
+    ),
+    group(
+        "Tabs",
+        vec![
+            choice(
+                &["tabs", "position"],
+                "Position",
+                "Which side of the container the strip of tabs is on",
+                TAB_POSITION,
+                "left",
+            ),
+            int(
+                &["tabs", "height"],
+                "Tab Height",
+                "In pixels. The height of one tab, and of the strip when it is on the top or the bottom",
+                12,
+                800,
+                34,
+            )
+            .optional(),
+            int(
+                &["tabs", "width"],
+                "Tab Width",
+                "In pixels. The most a tab gets along the top or the bottom, and the width of the strip on the left or the right",
+                12,
+                800,
+                220,
+            )
+            .optional(),
+            int(
+                &["tabs", "gap"],
+                "Gap",
+                "In pixels, between the strip and the window",
+                0,
+                64,
+                0,
+            )
+            .optional(),
+            int(
+                &["tabs", "radius"],
+                "Corner Radius",
+                "In pixels, the corners of a tab",
+                0,
+                64,
+                6,
+            )
+            .optional(),
+            color(&["tabs", "background"], "Strip", "#16161ecc").optional(),
+            color(&["tabs", "active"], "Tab of the Focused Window", "#3b4261ff").optional(),
+            color(&["tabs", "inactive"], "Other Tabs", "#ffffff0d").optional(),
+            color(&["tabs", "text"], "Title on the Focused Tab", "#e6e6f0ff").optional(),
+            color(&["tabs", "inactive-text"], "Title on the Others", "#9aa0b8ff").optional(),
+        ],
+    )
+    .described(
+        "A container shown as tabs: one window fills it and a strip lists them all. Snap a window to the bottom edge, or use the Container Tabs shortcut, to turn it on or off. Needs Tiling Containers",
     )]
 }
 
