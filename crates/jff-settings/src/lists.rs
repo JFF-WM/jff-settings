@@ -8,6 +8,7 @@ use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
 use jff_settings_core::actions::{self, ArgKind, ACTIONS};
+use jff_settings_core::ipc::{self, LayerNamespace};
 use jff_settings_core::Arg;
 use libadwaita as adw;
 use std::cell::RefCell;
@@ -91,6 +92,9 @@ pub fn text_list(spec: &TextList, ctx: &Ctx) -> adw::PreferencesGroup {
 }
 
 fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
+    if spec.layers {
+        return fill_layer_list(list, spec, ctx);
+    }
     list.clear();
     let rebuild = {
         let (list, spec, ctx) = (list.clone(), spec.clone(), ctx.clone());
@@ -182,6 +186,138 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
                 .borrow_mut()
                 .add(spec.parent, spec.name, &to_args(&text));
             r.set_text("");
+            (ctx.changed)();
+            rebuild();
+        });
+    }
+    list.push(&add);
+}
+
+/// How a panel shows in a combo: its namespace, then the layer and displays it is on.
+fn layer_label(layer: &LayerNamespace) -> String {
+    let mut where_ = Vec::new();
+    if !layer.layer.is_empty() {
+        where_.push(layer.layer.clone());
+    }
+    where_.extend(layer.outputs.iter().cloned());
+    if where_.is_empty() {
+        layer.namespace.clone()
+    } else {
+        format!("{} ({})", layer.namespace, where_.join(", "))
+    }
+}
+
+/// A list of panel namespaces. Each line is a combo of the panels jff has right now (a name
+/// that isn't running is kept, marked), and the last row is a combo that adds one.
+fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
+    list.clear();
+    let rebuild = {
+        let (list, spec, ctx) = (list.clone(), spec.clone(), ctx.clone());
+        move || {
+            let (list, spec, ctx) = (list.clone(), spec.clone(), ctx.clone());
+            later(move || fill_text_list(&list, &spec, &ctx));
+        }
+    };
+    let available = ipc::layer_namespaces(&ipc::layers());
+    let count = ctx.cfg.borrow().count(spec.parent, spec.name);
+    let path_of = |i: usize| -> Vec<String> {
+        spec.parent
+            .iter()
+            .map(|s| (*s).to_owned())
+            .chain([format!("{}#{i}", spec.name)])
+            .collect()
+    };
+    let used: Vec<String> = (0..count)
+        .map(|i| {
+            ctx.cfg
+                .borrow()
+                .args(&refs(&path_of(i)))
+                .first()
+                .and_then(Arg::as_str)
+                .unwrap_or("")
+                .to_owned()
+        })
+        .collect();
+
+    for (i, value) in used.iter().enumerate() {
+        let path = path_of(i);
+        let mut items: Vec<(String, String)> = available
+            .iter()
+            .map(|l| (l.namespace.clone(), layer_label(l)))
+            .collect();
+        let selected = match items.iter().position(|(v, _)| v == value) {
+            Some(at) => at,
+            None => {
+                items.push((value.clone(), format!("{value} (not running)")));
+                items.len() - 1
+            }
+        };
+        let row = adw::ComboRow::new();
+        row.set_use_markup(false);
+        row.set_title(spec.item);
+        let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
+        row.set_model(Some(&gtk::StringList::new(&labels)));
+        row.set_selected(selected as u32);
+        {
+            let (ctx, path) = (ctx.clone(), path.clone());
+            row.connect_selected_notify(move |r| {
+                let Some((namespace, _)) = items.get(r.selected() as usize) else {
+                    return;
+                };
+                ctx.cfg
+                    .borrow_mut()
+                    .set_args(&refs(&path), &[Arg::Str(namespace.clone())]);
+                (ctx.changed)();
+            });
+        }
+        let remove = trash_button("Remove");
+        {
+            let (ctx, path, rebuild) = (ctx.clone(), path.clone(), rebuild.clone());
+            remove.connect_clicked(move |_| {
+                ctx.cfg.borrow_mut().remove(&refs(&path));
+                (ctx.changed)();
+                rebuild();
+            });
+        }
+        row.add_suffix(&remove);
+        list.push(&row);
+    }
+
+    // the panels that are not in the list yet
+    let candidates: Vec<&LayerNamespace> = available
+        .iter()
+        .filter(|l| !used.contains(&l.namespace))
+        .collect();
+    let add = adw::ComboRow::new();
+    add.set_use_markup(false);
+    add.set_title(spec.add);
+    let mut labels = vec!["Choose a Panel".to_owned()];
+    labels.extend(candidates.iter().map(|l| layer_label(l)));
+    let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+    add.set_model(Some(&gtk::StringList::new(&label_refs)));
+    add.set_selected(0);
+    if candidates.is_empty() {
+        add.set_subtitle(if available.is_empty() {
+            "jff didn't report any panels. Is jff running?"
+        } else {
+            "Every panel that is open is in the list"
+        });
+        add.set_sensitive(false);
+    }
+    {
+        let names: Vec<String> = candidates.iter().map(|l| l.namespace.clone()).collect();
+        let (ctx, spec, rebuild) = (ctx.clone(), spec.clone(), rebuild.clone());
+        add.connect_selected_notify(move |r| {
+            // 0 is the "Choose a Panel" line
+            let Some(namespace) = (r.selected() as usize)
+                .checked_sub(1)
+                .and_then(|at| names.get(at))
+            else {
+                return;
+            };
+            ctx.cfg
+                .borrow_mut()
+                .add(spec.parent, spec.name, &[Arg::Str(namespace.clone())]);
             (ctx.changed)();
             rebuild();
         });

@@ -104,6 +104,8 @@ pub struct TextList {
     pub words: bool,
     /// With `words`, a word that is a whole number is written as a number, not a string.
     pub numbers: bool,
+    /// Each line is a panel namespace, picked from the panels jff reports instead of typed.
+    pub layers: bool,
 }
 
 pub struct Group {
@@ -434,6 +436,7 @@ fn list(
         add,
         words: false,
         numbers: false,
+        layers: false,
     }
 }
 
@@ -619,13 +622,16 @@ fn effects() -> Vec<Group> {
                 "Panel Namespace",
                 "Add a Panel Namespace",
             ),
-            list(
-                &["blur"],
-                "only-layer",
-                "Only These Panels Are Blurred",
-                "Panel Namespace",
-                "Add a Panel Namespace",
-            ),
+            TextList {
+                layers: true,
+                ..list(
+                    &["blur"],
+                    "only-layer",
+                    "Only These Panels Are Blurred",
+                    "Panel Namespace",
+                    "Add a Panel",
+                )
+            },
             TextList {
                 description: "A radius for every panel, like 16, or a namespace and a radius, like JFShell-Bottom 16. The namespace wins",
                 words: true,
@@ -1331,6 +1337,7 @@ fn startup() -> Vec<Group> {
             add: "Add a Program and Its Arguments",
             words: true,
             numbers: false,
+            layers: false,
         }]),
         group("", Vec::new()).lists(vec![TextList {
             description: "Run through the shell, so pipes and variables work",
