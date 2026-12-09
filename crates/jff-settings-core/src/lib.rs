@@ -212,7 +212,8 @@ fn route(name: &str) -> &'static str {
         | "tiling-containers"
         | "remember-container-layouts"
         | "hide-behind-containers"
-        | "container-template" => "layout",
+        | "container-template"
+        | "layout-rule" => "layout",
         "window-rule" | "container-rule" => "rules",
         "overview" | "switcher" | "workspace-wall" | "hot-corner" => "overview",
         "blur" => "blur",

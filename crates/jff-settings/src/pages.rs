@@ -2102,7 +2102,38 @@ pub fn container_rule_fields() -> Vec<Field> {
         field(&["match"], "Match Tag", "", Kind::Text).prop("tag"),
         text(&["name"], "Container Name"),
         text(&["layout"], "Saved Layout to Apply"),
+        pick(
+            &["mode"],
+            "Open Windows Into the Container",
+            "Windows that fit go to the container with this name, which starts as tabs or tiled when there is none. Needs a name",
+            CONTAINER_RULE_MODES,
+            "Only Name It",
+        ),
     ]
+}
+
+pub const CONTAINER_RULE_MODES: &[(&str, &str)] = &[("tabs", "As Tabs"), ("tiling", "Tiled")];
+
+pub const LAYOUT_RULE_MODES: &[(&str, &str)] = &[
+    ("auto", "Automatic"),
+    ("tiling", "Tiled"),
+    ("tabs", "Tabs"),
+    ("stacked", "Plain Windows"),
+];
+
+/// The most workspaces jff has, which is what `match workspace` goes up to.
+pub const MAX_WORKSPACES: usize = 64;
+
+/// Rows for one `layout-rule { }` that are plain fields, relative to that node. The two matches
+/// are built by hand, since the workspace needs the output.
+pub fn layout_rule_fields() -> Vec<Field> {
+    vec![choice(
+        &["mode"],
+        "New Windows",
+        "Automatic joins the container that has the keyboard. Tiled and Tabs start or join the container of the workspace. Plain Windows never join one. Tiled and Tabs need Tiling Containers",
+        LAYOUT_RULE_MODES,
+        "auto",
+    )]
 }
 
 /// Rows for one `key` of `keyboard { tap-hold { } }`, relative to that node.

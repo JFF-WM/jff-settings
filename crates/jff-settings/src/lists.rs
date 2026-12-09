@@ -458,7 +458,158 @@ pub fn containers_page(ctx: &Ctx) -> gtk::Widget {
     list.group.set_header_suffix(Some(&add_button));
     page.add(&list.group);
     fill_container_rules(&list, ctx);
+
+    let layouts = Dynamic::new(
+        "Layout Rules",
+        "How windows that open on a display, or on one workspace of it, are laid out. The most specific rule that fits wins. A change applies to the next window that opens",
+    );
+    let add_layout = flat_button("list-add-symbolic", "Add Rule");
+    {
+        let (ctx, layouts) = (ctx.clone(), layouts.clone());
+        add_layout.connect_clicked(move |_| {
+            {
+                // jff refuses a layout rule without a mode, so it starts with the default one
+                let mut cfg = ctx.cfg.borrow_mut();
+                let index = cfg.add(&[], "layout-rule", &[]);
+                let node = format!("layout-rule#{index}");
+                cfg.set_str(&[node.as_str(), "mode"], "auto");
+            }
+            (ctx.changed)();
+            let (layouts, ctx) = (layouts.clone(), ctx.clone());
+            later(move || fill_layout_rules(&layouts, &ctx));
+        });
+    }
+    layouts.group.set_header_suffix(Some(&add_layout));
+    page.add(&layouts.group);
+    fill_layout_rules(&layouts, ctx);
     page.upcast()
+}
+
+/// "Workspace 1" to "Workspace 64" after "Any Workspace".
+fn workspace_labels() -> Vec<String> {
+    std::iter::once("Any Workspace".to_owned())
+        .chain((1..=pages::MAX_WORKSPACES).map(|n| format!("Workspace {n}")))
+        .collect()
+}
+
+fn fill_layout_rules(list: &Dynamic, ctx: &Ctx) {
+    list.clear();
+    let count = ctx.cfg.borrow().count(&[], "layout-rule");
+    if count == 0 {
+        list.push(&empty_state(
+            "view-grid-symbolic",
+            "No Layout Rules",
+            "Without a rule a new window joins the container that has the keyboard",
+        ));
+        return;
+    }
+    for i in 0..count {
+        let node = format!("layout-rule#{i}");
+        let summary = {
+            let cfg = ctx.cfg.borrow();
+            let place = match (
+                cfg.get_prop(&[node.as_str(), "match"], "output"),
+                cfg.get_prop(&[node.as_str(), "match"], "workspace"),
+            ) {
+                (Some(Arg::Str(output)), Some(Arg::Int(n))) => format!("{output}, workspace {n}"),
+                (Some(Arg::Str(output)), _) => output,
+                _ => "Every display".to_owned(),
+            };
+            let mode = cfg.get_str(&[node.as_str(), "mode"]).unwrap_or_default();
+            let mode = pages::LAYOUT_RULE_MODES
+                .iter()
+                .find(|(value, _)| *value == mode)
+                .map_or("Automatic", |(_, label)| *label);
+            format!("{place}: {mode}")
+        };
+        let expander = adw::ExpanderRow::new();
+        expander.set_use_markup(false);
+        expander.set_title(&summary);
+        expander.set_subtitle(&format!("Rule {}", i + 1));
+        let root = vec![node.clone()];
+        let match_path = vec![node.clone(), "match".to_owned()];
+
+        let workspace_row = adw::ComboRow::new();
+        workspace_row.set_title("Workspace");
+        workspace_row.set_subtitle("Needs a display, since every display has its own workspace 1");
+        let labels = workspace_labels();
+        let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        workspace_row.set_model(Some(&gtk::StringList::new(&label_refs)));
+        let has_output = matches!(
+            ctx.cfg.borrow().get_prop(&refs(&match_path), "output"),
+            Some(Arg::Str(ref s)) if !s.is_empty()
+        );
+        let current = match ctx.cfg.borrow().get_prop(&refs(&match_path), "workspace") {
+            Some(Arg::Int(n)) if (1..=pages::MAX_WORKSPACES as i64).contains(&n) => n as u32,
+            _ => 0,
+        };
+        workspace_row.set_selected(current);
+        workspace_row.set_sensitive(has_output);
+        {
+            let (ctx, path) = (ctx.clone(), match_path.clone());
+            workspace_row.connect_selected_notify(move |r| {
+                {
+                    let mut cfg = ctx.cfg.borrow_mut();
+                    match r.selected() {
+                        0 => crate::widgets::clear(&mut cfg, &path, Some("workspace")),
+                        n => crate::widgets::write_arg(
+                            &mut cfg,
+                            &path,
+                            Some("workspace"),
+                            Arg::Int(i64::from(n)),
+                        ),
+                    }
+                }
+                (ctx.changed)();
+            });
+        }
+
+        let output_row = crate::rules::output_combo(
+            ctx,
+            match_path.clone(),
+            Some("output"),
+            "Display",
+            "The display's name. Left alone, the rule is for every display",
+            "Every Display",
+            false,
+        );
+        {
+            let workspace_row = workspace_row.clone();
+            output_row.connect_selected_notify(move |r| {
+                // Without a display a workspace would fit on every one of them, which jff
+                // refuses, so it goes back to Any Workspace and the row is off.
+                let on = r.selected() > 0;
+                if !on {
+                    workspace_row.set_selected(0);
+                }
+                workspace_row.set_sensitive(on);
+            });
+        }
+        expander.add_row(&output_row);
+        expander.add_row(&workspace_row);
+        for field in pages::layout_rule_fields() {
+            expander.add_row(&build_row(&field, &root, ctx, None).0);
+        }
+
+        let order_row = adw::ActionRow::new();
+        order_row.set_title("Order and Removal");
+        order_row.set_subtitle("Order does not matter: the most specific rule that fits wins");
+        let remove = trash_button("Remove This Rule");
+        {
+            let (ctx, list) = (ctx.clone(), list.clone());
+            remove.connect_clicked(move |_| {
+                ctx.cfg
+                    .borrow_mut()
+                    .remove(&[format!("layout-rule#{i}").as_str()]);
+                (ctx.changed)();
+                let (ctx, list) = (ctx.clone(), list.clone());
+                later(move || fill_layout_rules(&list, &ctx));
+            });
+        }
+        order_row.add_suffix(&remove);
+        expander.add_row(&order_row);
+        list.push(&expander);
+    }
 }
 
 fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
@@ -506,11 +657,31 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
             expander.add_row(&row);
         }
         expander.add_row(&crate::rules::any_section(ctx, &root[0]));
+        let mut name_row = None;
+        let mut mode_row = None;
         for field in pages::container_rule_fields()
             .into_iter()
             .filter(|f| f.path.first() != Some(&"match"))
         {
-            expander.add_row(&build_row(&field, &root, ctx, None).0);
+            let row = build_row(&field, &root, ctx, None).0;
+            expander.add_row(&row);
+            match field.path {
+                ["name"] => name_row = row.downcast::<adw::EntryRow>().ok(),
+                ["mode"] => mode_row = row.downcast::<adw::ComboRow>().ok(),
+                _ => {}
+            }
+        }
+        // `mode` only works with a name, and jff refuses it without one, so it is off while the
+        // name is empty and goes back to unset when the name is emptied.
+        if let (Some(name_row), Some(mode_row)) = (name_row, mode_row) {
+            mode_row.set_sensitive(!name_row.text().trim().is_empty());
+            name_row.connect_changed(move |r| {
+                let named = !r.text().trim().is_empty();
+                if !named {
+                    mode_row.set_selected(0);
+                }
+                mode_row.set_sensitive(named);
+            });
         }
         let order_row = adw::ActionRow::new();
         order_row.set_title("Order and Removal");

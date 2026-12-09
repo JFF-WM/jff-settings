@@ -608,13 +608,37 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
         .cloned()
         .chain(["open-on-output".to_owned()])
         .collect();
-    let mut items: Vec<(Option<String>, String)> = vec![
-        (None, "Default".to_owned()),
-        (
+    output_combo(
+        ctx,
+        path,
+        None,
+        "Display",
+        "Where the window shows up",
+        "Default",
+        true,
+    )
+    .upcast()
+}
+
+/// A list of the displays jff knows, with `unset` first, that writes the display's name to
+/// `path` (as the property `prop` when given) and removes it again for `unset`. `pointer` adds
+/// the display with the pointer, which only `open-on-output` understands.
+pub(crate) fn output_combo(
+    ctx: &Ctx,
+    path: Vec<String>,
+    prop: Option<&'static str>,
+    title: &str,
+    subtitle: &str,
+    unset: &str,
+    pointer: bool,
+) -> adw::ComboRow {
+    let mut items: Vec<(Option<String>, String)> = vec![(None, unset.to_owned())];
+    if pointer {
+        items.push((
             Some("pointer".to_owned()),
             "Display With the Pointer".to_owned(),
-        ),
-    ];
+        ));
+    }
     let mut add = |name: &str, label: String| {
         if !items.iter().any(|(v, _)| v.as_deref() == Some(name)) {
             items.push((Some(name.to_owned()), label));
@@ -645,7 +669,7 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
             }
         }
     }
-    let current = read_arg(&ctx.cfg.borrow(), &path, None)
+    let current = read_arg(&ctx.cfg.borrow(), &path, prop)
         .and_then(|a| a.as_str().map(str::to_owned))
         .filter(|v| !v.is_empty());
     let selected = match &current {
@@ -660,8 +684,8 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
     };
     let row = adw::ComboRow::new();
     row.set_use_markup(false);
-    row.set_title("Display");
-    row.set_subtitle("Where the window shows up");
+    row.set_title(title);
+    row.set_subtitle(subtitle);
     let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
     row.set_model(Some(&gtk::StringList::new(&labels)));
     row.set_selected(selected as u32);
@@ -673,13 +697,13 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
         {
             let mut cfg = ctx.cfg.borrow_mut();
             match value {
-                None => clear(&mut cfg, &path, None),
-                Some(v) => write_arg(&mut cfg, &path, None, Arg::Str(v.clone())),
+                None => clear(&mut cfg, &path, prop),
+                Some(v) => write_arg(&mut cfg, &path, prop, Arg::Str(v.clone())),
             }
         }
         (ctx.changed)();
     });
-    row.upcast()
+    row
 }
 
 /// `open-in-container`: an entry that offers the container names the config has.

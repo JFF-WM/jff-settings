@@ -74,6 +74,8 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("container-next", ArgKind::None),
     ("container-prev", ArgKind::None),
     ("container-drag", ArgKind::None),
+    // picks up the whole container of the focused window, the next click puts it down
+    ("container-grab", ArgKind::None),
     ("container-eject", ArgKind::None),
     // shows the focused window's container as tabs, or tiles it again
     ("container-tabs", ArgKind::None),
