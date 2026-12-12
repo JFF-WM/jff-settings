@@ -60,6 +60,7 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("zoom-in", ArgKind::None),
     ("zoom-out", ArgKind::None),
     ("zoom-reset", ArgKind::None),
+    ("zoom-mode-toggle", ArgKind::None),
     ("zoom-pan-left", ArgKind::None),
     ("zoom-pan-right", ArgKind::None),
     ("zoom-pan-up", ArgKind::None),

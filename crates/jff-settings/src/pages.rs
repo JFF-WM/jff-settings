@@ -742,6 +742,12 @@ fn multitasking() -> Vec<Group> {
                     false,
                 ),
                 flag(
+                    &["pointer-on-transient-outputs"],
+                    "Pointer on Virtual Displays",
+                    "Lets the mouse and touchpad enter virtual displays (created with jff msg output create or by a client). Off keeps the pointer on the real displays",
+                    false,
+                ),
+                flag(
                     &["warp-mouse-to-focus"],
                     "Mouse Follows Focus",
                     "The pointer jumps to a window that gets focus by other means, like Alt+Tab. Use it with Focus Follows Mouse",
@@ -1052,6 +1058,68 @@ fn multitasking() -> Vec<Group> {
                     ],
                     "Super",
                 ),
+                choice(
+                    &["zoom", "mode"],
+                    "Mode",
+                    "Full enlarges the whole screen around the pointer. Band enlarges only a full-width strip that follows the pointer and dims the rest. Switch while running with the Toggle Zoom Mode action",
+                    &[("full", "Full Screen"), ("band", "Band")],
+                    "full",
+                ),
+                float(
+                    &["zoom", "band-height"],
+                    "Band Height",
+                    "Band mode: height of the strip, in percent of the display",
+                    (5.0, 100.0, 1.0, 0),
+                    30.0,
+                )
+                .optional(),
+                float(
+                    &["zoom", "band-dim"],
+                    "Band Dimming",
+                    "Band mode: how dark the rest of the screen is, in percent",
+                    (0.0, 100.0, 1.0, 0),
+                    40.0,
+                )
+                .optional(),
+                choice(
+                    &["zoom", "band-style"],
+                    "Band Style",
+                    "Flat is a plain strip. Glass is a rounded loupe that bends the picture towards its edges. Flat is used if the GPU rejects the shader",
+                    &[("flat", "Flat"), ("glass", "Glass")],
+                    "flat",
+                ),
+                float(
+                    &["zoom", "band-radius"],
+                    "Glass Corner Radius",
+                    "Glass band: corner radius in pixels",
+                    (0.0, 1000.0, 1.0, 0),
+                    24.0,
+                )
+                .optional(),
+                float(
+                    &["zoom", "band-inset"],
+                    "Glass Inset",
+                    "Glass band: how far the lens is kept in from the left and right edge of the display, in pixels. 0 runs it off the screen",
+                    (0.0, 1000.0, 1.0, 0),
+                    0.0,
+                )
+                .optional(),
+                float(
+                    &["zoom", "band-refraction"],
+                    "Glass Refraction",
+                    "Glass band: how much the picture bends towards the edges, 0 to 1",
+                    (0.0, 1.0, 0.05, 2),
+                    0.5,
+                )
+                .optional(),
+                float(
+                    &["zoom", "band-chroma"],
+                    "Glass Color Fringing",
+                    "Glass band: how far red and blue part at the edges, 0 to 1",
+                    (0.0, 1.0, 0.05, 2),
+                    0.3,
+                )
+                .optional(),
             ],
         ),
         group(
@@ -1418,6 +1486,21 @@ fn system() -> Vec<Group> {
                     "suspend",
                 ),
                 text(&["render-device"], "Graphics Card, Read at Startup"),
+                int(
+                    &["dpms-timeout"],
+                    "Turn Displays Off After",
+                    "Seconds without keyboard, mouse, touch or tablet input before the displays switch off, up to 86400. Any such input switches them on again. Reset leaves it off",
+                    0,
+                    86_400,
+                    300,
+                )
+                .optional(),
+                flag(
+                    &["dpms-timeout-per-output"],
+                    "Turn Displays Off Separately",
+                    "Count the timeout display by display: one goes dark while the others stay lit, and only input for it wakes it. Leave it off if a display shows an app that never inhibits idle",
+                    false,
+                ),
             ],
         )
         .described("The graphics card is a path like /dev/dri/card1, the primary one when empty"),
@@ -1829,6 +1912,88 @@ pub fn rule_sections() -> Vec<RuleSection> {
                     "Whatever the App Says",
                 ),
                 text(&["tag"], "Give the Window a Tag"),
+            ],
+        },
+        RuleSection {
+            title: "Render Size and Upscaling",
+            subtitle: "Draw the window smaller and scale it up",
+            open: false,
+            any: false,
+            fields: vec![
+                field(
+                    &["scale-resolution"],
+                    "Render Resolution",
+                    "Width and height the window is drawn at. Use this or Render Scale, not both",
+                    Kind::Pair {
+                        min: 1,
+                        max: 16_384,
+                        default: (1280, 720),
+                    },
+                ),
+                float(
+                    &["scale-factor"],
+                    "Render Scale",
+                    "The window is drawn at this fraction of its size, 0.1 to 2, like 0.67. Use this or Render Resolution, not both",
+                    (0.1, 2.0, 0.01, 2),
+                    0.67,
+                )
+                .optional(),
+                pick(
+                    &["scale-aspect"],
+                    "Aspect Ratio",
+                    "How the smaller picture fills the window. Needs a Render Resolution or Render Scale",
+                    &[
+                        ("fit", "Fit"),
+                        ("stretch", "Stretch"),
+                        ("fill", "Fill"),
+                        ("integer", "Integer Steps"),
+                    ],
+                    "Default",
+                ),
+                pick(
+                    &["scale-filter"],
+                    "Scaling Filter",
+                    "Needs a Render Resolution or Render Scale",
+                    &[
+                        ("linear", "Linear"),
+                        ("nearest", "Nearest"),
+                        ("fsr1", "FSR 1"),
+                        ("cas", "CAS"),
+                    ],
+                    "Default",
+                ),
+                int(
+                    &["scale-sharpness"],
+                    "Sharpness",
+                    "0 to 100. Needs a Render Resolution or Render Scale",
+                    0,
+                    100,
+                    50,
+                )
+                .optional(),
+            ],
+        },
+        RuleSection {
+            title: "Frame Rate",
+            subtitle: "Limit or declare the window's frame rate",
+            open: false,
+            any: false,
+            fields: vec![
+                int(
+                    &["fps-limit"],
+                    "Frame Rate Limit",
+                    "The most frames a second the window is asked to draw, 1 to 1000",
+                    1,
+                    1000,
+                    60,
+                )
+                .optional(),
+                field(
+                    &["content-frame-rate"],
+                    "Content Frame Rate",
+                    "The rate the window's content is shown at: auto, or a rate from 1 to 1000, like 23.976 or 60",
+                    Kind::Text,
+                ),
             ],
         },
         RuleSection {

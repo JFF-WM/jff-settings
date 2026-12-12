@@ -811,6 +811,27 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     if let Some(opacity) = cfg.get_float(&[node, "opacity"]) {
         does.push(format!("{}% opaque", (opacity * 100.0).round() as i64));
     }
+    if let [Arg::Int(w), Arg::Int(h)] = cfg.args(&[node, "scale-resolution"]).as_slice() {
+        does.push(format!("drawn at {w} × {h}"));
+    }
+    if let Some(factor) = cfg.get_float(&[node, "scale-factor"]) {
+        does.push(format!(
+            "drawn at {}% size",
+            (factor * 100.0).round() as i64
+        ));
+    }
+    if let Some(filter) = cfg.get_str(&[node, "scale-filter"]) {
+        does.push(format!("{filter} scaling"));
+    }
+    if let Some(fps) = cfg.get_int(&[node, "fps-limit"]) {
+        does.push(format!("at most {fps} fps"));
+    }
+    if let Some(rate) = cfg
+        .get_str(&[node, "content-frame-rate"])
+        .filter(|r| !r.is_empty())
+    {
+        does.push(format!("content at {rate} fps"));
+    }
     if let Some(kind) = cfg.get_str(&[node, "content-type"]) {
         does.push(format!("content: {kind}"));
     }
@@ -844,6 +865,24 @@ fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
         .is_some_and(|n| !n.trim().is_empty());
     let position = cfg.has(&[node, "open-position"]);
     let centered = pretty_flag(cfg, node, "open-centered");
+    let resolution = cfg.has(&[node, "scale-resolution"]);
+    let factor = cfg.has(&[node, "scale-factor"]);
+    if resolution && factor {
+        return Some(
+            "Render Resolution and Render Scale both say the render size, use one".to_owned(),
+        );
+    }
+    if !resolution
+        && !factor
+        && ["scale-aspect", "scale-filter", "scale-sharpness"]
+            .iter()
+            .any(|key| cfg.has(&[node, *key]))
+    {
+        return Some(
+            "Aspect Ratio, Scaling Filter and Sharpness need a Render Resolution or Render Scale"
+                .to_owned(),
+        );
+    }
     if floating && maximized {
         return Some("Floating and Open Maximized ask for opposite things".to_owned());
     }
