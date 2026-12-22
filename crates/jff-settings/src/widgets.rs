@@ -409,14 +409,7 @@ fn scale_row(field: &Field, path: Vec<String>, ctx: &Ctx) -> gtk::Widget {
     row.upcast()
 }
 
-/// Adds one PreferencesGroup per group to the page.
-pub fn build_groups(page: &adw::PreferencesPage, groups: &[Group], root: &[String], ctx: &Ctx) {
-    for group in build_group_widgets(groups, root, ctx) {
-        page.add(&group);
-    }
-}
-
-/// The same groups, not added anywhere yet, for pages that rebuild part of themselves.
+/// One PreferencesGroup per group, the caller puts them where they go.
 pub fn build_group_widgets(
     groups: &[Group],
     root: &[String],
@@ -807,6 +800,7 @@ pub fn build_row(
             titled(&row, field);
             let spin = |value: i64| {
                 let s = gtk::SpinButton::with_range(*min as f64, *max as f64, 1.0);
+                s.set_width_chars(5);
                 s.set_valign(gtk::Align::Center);
                 s.set_value(value as f64);
                 s

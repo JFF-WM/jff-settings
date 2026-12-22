@@ -3,7 +3,7 @@
 //! entries are addressed by position (`window-rule#2`, `*#5`).
 
 use crate::pages::{self, TextList};
-use crate::widgets::{build_groups, build_row, refs};
+use crate::widgets::{build_row, refs};
 use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -327,29 +327,11 @@ fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
 
 // mouse and touchpad
 
-pub fn pointer_page(ctx: &Ctx) -> gtk::Widget {
-    let page = adw::PreferencesPage::new();
-    build_groups(
-        &page,
-        &pages::touchpad_groups(),
-        &["input".to_owned(), "touchpad".to_owned()],
-        ctx,
-    );
-    build_groups(
-        &page,
-        &pages::mouse_groups(),
-        &["input".to_owned(), "mouse".to_owned()],
-        ctx,
-    );
-
-    build_groups(&page, &pages::cursor_groups(), &[], ctx);
-    page.add(&crate::extras::touchscreen_group(ctx));
-
+pub fn device_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     let list = Dynamic::new(
         "Single Devices",
         "A device here wins over the touchpad and mouse settings. jff logs the name of every pointer device at info level when it appears",
     );
-    page.add(&list.group);
 
     let add_group = adw::PreferencesGroup::new();
     let add = entry("Device Name, for example Logitech G502");
@@ -370,10 +352,9 @@ pub fn pointer_page(ctx: &Ctx) -> gtk::Widget {
     }
     add_group.set_title("Add a Device");
     add_group.add(&add);
-    page.add(&add_group);
 
     fill_devices(&list, ctx);
-    page.upcast()
+    vec![list.group, add_group]
 }
 
 fn fill_devices(list: &Dynamic, ctx: &Ctx) {
@@ -437,10 +418,7 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
 
 // container rules
 
-pub fn containers_page(ctx: &Ctx) -> gtk::Widget {
-    let page = adw::PreferencesPage::new();
-    build_groups(&page, &pages::container_groups(), &[], ctx);
-    page.add(&crate::extras::template_group(ctx));
+pub fn container_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let list = Dynamic::new(
         "Container Rules",
         "The first rule that fits a window decides its container. Only the first match line of a rule is shown, any others are left alone",
@@ -456,9 +434,11 @@ pub fn containers_page(ctx: &Ctx) -> gtk::Widget {
         });
     }
     list.group.set_header_suffix(Some(&add_button));
-    page.add(&list.group);
     fill_container_rules(&list, ctx);
+    list.group
+}
 
+pub fn layout_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let layouts = Dynamic::new(
         "Layout Rules",
         "How windows that open on a display, or on one workspace of it, are laid out. The most specific rule that fits wins. A change applies to the next window that opens",
@@ -480,9 +460,8 @@ pub fn containers_page(ctx: &Ctx) -> gtk::Widget {
         });
     }
     layouts.group.set_header_suffix(Some(&add_layout));
-    page.add(&layouts.group);
     fill_layout_rules(&layouts, ctx);
-    page.upcast()
+    layouts.group
 }
 
 /// "Workspace 1" to "Workspace 64" after "Any Workspace".
@@ -733,13 +712,11 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
 
 // keyboard shortcuts
 
-pub fn binds_page(ctx: &Ctx) -> gtk::Widget {
-    let page = adw::PreferencesPage::new();
+pub fn binds_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     let list = Dynamic::new(
         "Shortcuts",
         "Join modifiers and the key with +, like Alt+Return. Symbols go by name, like comma or minus",
     );
-    page.add(&list.group);
 
     let add_group = adw::PreferencesGroup::new();
     add_group.set_title("Add a Shortcut");
@@ -764,10 +741,9 @@ pub fn binds_page(ctx: &Ctx) -> gtk::Widget {
         });
     }
     add_group.add(&add);
-    page.add(&add_group);
 
     fill_binds(&list, ctx);
-    page.upcast()
+    vec![list.group, add_group]
 }
 
 fn fill_binds(list: &Dynamic, ctx: &Ctx) {

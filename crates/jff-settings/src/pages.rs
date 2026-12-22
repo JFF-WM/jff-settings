@@ -117,121 +117,323 @@ pub struct Group {
     pub gated: bool,
 }
 
-pub enum Body {
-    Groups(Vec<Group>),
-    /// The monitor list, followed by these groups.
-    Outputs(Vec<Group>),
+/// One block of a column. Most are plain rows, the rest are lists with code of their own.
+pub enum Section {
+    Rows(Vec<Group>),
+    /// Rows of a block that isn't at the top level, like `input { touchpad }`.
+    At(&'static [&'static str], Vec<Group>),
+    Layouts,
+    TapHold,
+    Devices,
+    Touchscreen,
+    Templates,
+    ContainerRules,
+    LayoutRules,
     Rules,
     Binds,
-    /// Touchpad and mouse groups, then the list of single devices.
-    Pointer,
-    /// The `tiling-containers` switch, then the container rules.
-    Containers,
-    /// Layouts, variants and options from the XKB registry, then these groups.
-    Keyboard(Vec<Group>),
+}
+
+pub struct Tab {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub icon: &'static str,
+    /// Extra words the search matches, on top of the titles.
+    pub keywords: &'static str,
+    pub columns: Vec<Vec<Section>>,
+}
+
+pub enum Body {
+    /// The monitor map with tabs of its own, see displays.rs.
+    Displays,
+    Tabs(Vec<Tab>),
 }
 
 pub struct Page {
     pub id: &'static str,
     pub title: &'static str,
-    /// Extra words the sidebar search matches, on top of the titles in the page.
     pub keywords: &'static str,
     pub body: Body,
 }
 
-impl Page {
-    /// Lowercase text the sidebar search looks through.
+fn group_text(text: &mut String, g: &Group) {
+    for word in [g.title]
+        .into_iter()
+        .chain(g.fields.iter().map(|f| f.title))
+        .chain(g.lists.iter().map(|l| l.title))
+    {
+        text.push(' ');
+        text.push_str(word);
+    }
+}
+
+impl Tab {
+    /// Lowercase text the search looks through.
     pub fn search_text(&self) -> String {
         let mut text = format!("{} {}", self.title, self.keywords);
-        let mut add_group = |g: &Group| {
-            text.push(' ');
-            text.push_str(g.title);
-            for f in &g.fields {
-                text.push(' ');
-                text.push_str(f.title);
+        for section in self.columns.iter().flatten() {
+            if let Section::Rows(groups) | Section::At(_, groups) = section {
+                groups.iter().for_each(|g| group_text(&mut text, g));
             }
-            for l in &g.lists {
-                text.push(' ');
-                text.push_str(l.title);
-            }
-        };
-        match &self.body {
-            Body::Groups(groups) | Body::Outputs(groups) => groups.iter().for_each(&mut add_group),
-            Body::Keyboard(groups) => groups.iter().for_each(&mut add_group),
-            Body::Rules | Body::Binds | Body::Pointer | Body::Containers => {}
         }
         text.to_lowercase()
     }
 }
 
+impl Page {
+    pub fn search_text(&self) -> String {
+        let mut text = format!("{} {}", self.title, self.keywords).to_lowercase();
+        match &self.body {
+            Body::Tabs(tabs) => {
+                for tab in tabs {
+                    text.push(' ');
+                    text.push_str(&tab.search_text());
+                }
+            }
+            Body::Displays => {
+                let mut rows = String::new();
+                for g in output_groups()
+                    .iter()
+                    .chain(&color_groups())
+                    .chain(&gaming_groups())
+                {
+                    group_text(&mut rows, g);
+                }
+                text.push_str(&rows.to_lowercase());
+            }
+        }
+        text
+    }
+}
+
+/// The groups with these titles, in the order asked.
+pub fn only(groups: Vec<Group>, titles: &[&str]) -> Vec<Group> {
+    let mut groups: Vec<Option<Group>> = groups.into_iter().map(Some).collect();
+    titles
+        .iter()
+        .filter_map(|title| {
+            groups
+                .iter_mut()
+                .find(|g| g.as_ref().is_some_and(|g| g.title == *title))
+                .and_then(Option::take)
+        })
+        .collect()
+}
+
+fn tab(
+    id: &'static str,
+    title: &'static str,
+    icon: &'static str,
+    keywords: &'static str,
+    columns: Vec<Vec<Section>>,
+) -> Tab {
+    Tab {
+        id,
+        title,
+        icon,
+        keywords,
+        columns,
+    }
+}
+
+fn page(id: &'static str, title: &'static str, keywords: &'static str, tabs: Vec<Tab>) -> Page {
+    Page {
+        id,
+        title,
+        keywords,
+        body: Body::Tabs(tabs),
+    }
+}
+
 pub fn build() -> Vec<Page> {
+    use Section::*;
     vec![
         Page {
             id: "displays",
             title: "Displays",
-            keywords: "monitor output resolution mode refresh rate hdr tone map bt2390 knee content metadata sdr white peak icc profile position vrr tearing color management transfer gamma contrast saturation white balance black level shadow gamut luminance",
-            body: Body::Outputs(displays()),
+            keywords: "monitor output resolution mode refresh rate hdr tone map bt2390 knee content metadata sdr white peak icc profile position vrr tearing color management transfer gamma contrast saturation white balance black level shadow gamut luminance game wine",
+            body: Body::Displays,
         },
-        Page {
-            id: "appearance",
-            title: "Appearance",
-            keywords: "gaps corners radius border color decorations title bar osd font maximize fill",
-            body: Body::Groups(appearance()),
-        },
-        Page {
-            id: "effects",
-            title: "Effects",
-            keywords: "blur animation fade zoom slide layer radius panel corners",
-            body: Body::Groups(effects()),
-        },
-        Page {
-            id: "multitasking",
-            title: "Multitasking",
-            keywords: "workspaces hot corner overview switcher alt tab wall drag follow window maximize focus follows mouse warp zoom magnifier freeze sigstop edge close kill unresponsive clipboard history",
-            body: Body::Groups(multitasking()),
-        },
-        Page {
-            id: "containers",
-            title: "Containers",
-            keywords: "tiling groups tile layout name match app id title tag remember hide behind template spawn run apps group tabs tabbed tab strip bottom snap position left right top height width gap corner colors title bar",
-            body: Body::Containers,
-        },
-        Page {
-            id: "keyboard",
-            title: "Keyboard",
-            keywords: "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys accents accented letters emoji picker spell spelling grammar suggestions languagetool hunspell dictionary tap hold layer qmk home row",
-            body: Body::Keyboard(keyboard()),
-        },
-        Page {
-            id: "pointer",
-            title: "Mouse & Touchpad",
-            keywords: "cursor theme size hide typing pointer input tap click scroll natural acceleration speed profile flat adaptive left handed middle emulation device libinput typing external touchscreen touch map output",
-            body: Body::Pointer,
-        },
-        Page {
-            id: "shortcuts",
-            title: "Keyboard Shortcuts",
-            keywords: "key bindings binds hotkey action spawn",
-            body: Body::Binds,
-        },
-        Page {
-            id: "rules",
-            title: "Window Rules",
-            keywords: "match app id title tag dialog floating size workspace open display monitor output position centered opacity sticky always on top content type game video container live suggest spelling",
-            body: Body::Rules,
-        },
-        Page {
-            id: "startup",
-            title: "Startup Applications",
-            keywords: "autostart programs commands shell login restore session apps",
-            body: Body::Groups(startup()),
-        },
-        Page {
-            id: "system",
-            title: "System",
-            keywords: "screenshots log file level folder clipboard history power button suspend gpu render device",
-            body: Body::Groups(system()),
-        },
+        page(
+            "input",
+            "Keyboard and Pointer",
+            "input",
+            vec![
+                tab(
+                    "typing",
+                    "Typing",
+                    "input-keyboard-symbolic",
+                    "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys",
+                    vec![
+                        vec![Layouts],
+                        vec![Rows(only(keyboard(), &["Typing", "Application Hotkeys", "Advanced"]))],
+                    ],
+                ),
+                tab(
+                    "helpers",
+                    "Text Helpers",
+                    "accessories-character-map-symbolic",
+                    "accents accented letters emoji picker spell spelling grammar suggestions languagetool hunspell dictionary tap hold layer qmk home row",
+                    vec![
+                        vec![Rows(only(keyboard(), &["Accents", "Emoji Picker"])), TapHold],
+                        vec![Rows(only(keyboard(), &["Spell Suggestions"]))],
+                    ],
+                ),
+                tab(
+                    "pointer",
+                    "Mouse and Touch",
+                    "input-mouse-symbolic",
+                    "cursor theme size hide typing pointer tap click scroll natural acceleration speed profile flat adaptive left handed middle emulation device libinput external touchscreen touch map output",
+                    vec![
+                        vec![At(&["input", "touchpad"], touchpad_groups()), Touchscreen],
+                        vec![
+                            At(&["input", "mouse"], mouse_groups()),
+                            Rows(cursor_groups()),
+                            Devices,
+                        ],
+                    ],
+                ),
+            ],
+        ),
+        page(
+            "appearance",
+            "Appearance",
+            "look style",
+            vec![
+                tab(
+                    "windows",
+                    "Windows",
+                    "focus-windows-symbolic",
+                    "gaps corners radius border color decorations title bar maximize fill",
+                    vec![
+                        vec![Rows(only(appearance(), &["Windows"]))],
+                        vec![Rows(only(appearance(), &["Border"]))],
+                    ],
+                ),
+                tab(
+                    "effects",
+                    "Effects",
+                    "applications-graphics-symbolic",
+                    "blur wallpaper animation fade zoom slide layer radius panel corners osd font",
+                    vec![
+                        vec![Rows(only(effects(), &["Blur"]))],
+                        vec![
+                            Rows(only(effects(), &["Window Animations"])),
+                            Rows(only(appearance(), &["On-Screen Display"])),
+                        ],
+                    ],
+                ),
+            ],
+        ),
+        page(
+            "windows",
+            "Windows",
+            "",
+            vec![
+                tab(
+                    "behavior",
+                    "Behavior",
+                    "emblem-system-symbolic",
+                    "workspaces focus follows mouse warp edge drag maximize freeze sigstop close kill unresponsive",
+                    vec![
+                        vec![
+                            Rows(only(multitasking(), &["Workspaces"])),
+                            Rows(only(multitasking(), &["Opening and Dragging", "Unresponsive Windows"])),
+                        ],
+                        vec![Rows(only(multitasking(), &["Focus", "Freezing Apps"]))],
+                    ],
+                ),
+                tab(
+                    "tiling",
+                    "Tiling and Tabs",
+                    "view-dual-symbolic",
+                    "tiling containers groups tile layout name match app id title tag remember hide behind template spawn run apps group tabs tabbed tab strip urgent bottom snap position",
+                    vec![
+                        vec![Rows(container_groups())],
+                        vec![ContainerRules, LayoutRules, Templates],
+                    ],
+                ),
+                tab(
+                    "rules",
+                    "App Rules",
+                    "window-new-symbolic",
+                    "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur",
+                    vec![vec![Rules]],
+                ),
+            ],
+        ),
+        page(
+            "navigation",
+            "Navigation",
+            "",
+            vec![
+                tab(
+                    "overview",
+                    "Overview",
+                    "view-grid-symbolic",
+                    "overview workspace wall hot corner search",
+                    vec![
+                        vec![Rows(only(multitasking(), &["Overview", "Overview Containers"]))],
+                        vec![Rows(only(multitasking(), &["Workspace Wall", "Hot Corner"]))],
+                    ],
+                ),
+                tab(
+                    "zoom",
+                    "Switcher and Zoom",
+                    "edit-find-symbolic",
+                    "switcher alt tab zoom magnifier band glass",
+                    vec![
+                        vec![Rows(only(multitasking(), &["Window Switcher"]))],
+                        vec![Rows(only(multitasking(), &["Zoom"]))],
+                    ],
+                ),
+            ],
+        ),
+        page(
+            "shortcuts",
+            "Shortcuts",
+            "keyboard shortcuts",
+            vec![tab(
+                "bindings",
+                "Key Bindings",
+                "preferences-desktop-keyboard-shortcuts-symbolic",
+                "key bindings binds hotkey action spawn show desktop",
+                vec![vec![Binds]],
+            )],
+        ),
+        page(
+            "system",
+            "System",
+            "",
+            vec![
+                tab(
+                    "startup",
+                    "Startup",
+                    "system-run-symbolic",
+                    "autostart programs commands shell login restore session apps",
+                    vec![vec![Rows(startup())]],
+                ),
+                tab(
+                    "capture",
+                    "Capture and Clipboard",
+                    "edit-paste-symbolic",
+                    "screenshots clipboard history preview folder pointer",
+                    vec![
+                        vec![Rows(only(system(), &["Screenshots"]))],
+                        vec![Rows(only(system(), &["Clipboard"]))],
+                    ],
+                ),
+                tab(
+                    "power",
+                    "Power and Logs",
+                    "system-shutdown-symbolic",
+                    "log file level power button suspend gpu render device dpms",
+                    vec![
+                        vec![Rows(only(system(), &["Power", "Graphics Card"]))],
+                        vec![Rows(only(system(), &["Logging"]))],
+                    ],
+                ),
+            ],
+        ),
     ]
 }
 
@@ -611,6 +813,12 @@ fn effects() -> Vec<Group> {
                     "",
                     false,
                 ),
+                flag(
+                    &["blur", "layers-wallpaper-only"],
+                    "Panels Blur Only the Wallpaper",
+                    "Panels and menus ignore the windows behind them",
+                    false,
+                ),
             ],
         )
         .gated()
@@ -753,6 +961,11 @@ fn multitasking() -> Vec<Group> {
                     "The pointer jumps to a window that gets focus by other means, like Alt+Tab. Use it with Focus Follows Mouse",
                     false,
                 ),
+            ],
+        ),
+        group(
+            "Freezing Apps",
+            vec![
                 flag(
                     &["minimize-on-freeze"],
                     "Minimize Windows When Freezing",
@@ -774,7 +987,7 @@ fn multitasking() -> Vec<Group> {
             ],
         ),
         group(
-            "Windows",
+            "Opening and Dragging",
             vec![
                 flag(&["maximize-new-windows"], "Maximize New Windows", "", true),
                 choice(
@@ -1144,38 +1357,40 @@ fn multitasking() -> Vec<Group> {
     ]
 }
 
-/// Goes below the monitor list on the Displays page.
-fn displays() -> Vec<Group> {
+pub fn color_groups() -> Vec<Group> {
+    vec![group(
+        "Color for All Displays",
+        vec![
+            flag(
+                &["color-management", "off"],
+                "Disable Color Management",
+                "Takes effect after a restart",
+                false,
+            ),
+            flag(
+                &["color-management", "convert-srgb"],
+                "Convert sRGB Windows Too",
+                "Stops oversaturation on wide-gamut monitors",
+                false,
+            ),
+            flag(
+                &["color-management", "fullscreen-passthrough"],
+                "Never Convert Fullscreen Windows",
+                "Keeps direct scanout working",
+                false,
+            ),
+            flag(
+                &["color-representation", "yuv"],
+                "YUV Color Representation",
+                "",
+                false,
+            ),
+        ],
+    )]
+}
+
+pub fn gaming_groups() -> Vec<Group> {
     vec![
-        group(
-            "Color for All Displays",
-            vec![
-                flag(
-                    &["color-management", "off"],
-                    "Disable Color Management",
-                    "Takes effect after a restart",
-                    false,
-                ),
-                flag(
-                    &["color-management", "convert-srgb"],
-                    "Convert sRGB Windows Too",
-                    "Stops oversaturation on wide-gamut monitors",
-                    false,
-                ),
-                flag(
-                    &["color-management", "fullscreen-passthrough"],
-                    "Never Convert Fullscreen Windows",
-                    "Keeps direct scanout working",
-                    false,
-                ),
-                flag(
-                    &["color-representation", "yuv"],
-                    "YUV Color Representation",
-                    "",
-                    false,
-                ),
-            ],
-        ),
         group(
             "Gaming for All Displays",
             vec![
@@ -1467,6 +1682,13 @@ fn system() -> Vec<Group> {
                     256,
                     8,
                 ),
+                pick(
+                    &["clipboard", "preview"],
+                    "Text Preview",
+                    "What the history list shows. Automatic is off with one copy and masked with more",
+                    &[("full", "Full"), ("mask", "Mask Secrets"), ("off", "Off")],
+                    "Automatic",
+                ),
             ],
         )
         .gated(),
@@ -1485,7 +1707,6 @@ fn system() -> Vec<Group> {
                     ],
                     "suspend",
                 ),
-                text(&["render-device"], "Graphics Card, Read at Startup"),
                 int(
                     &["dpms-timeout"],
                     "Turn Displays Off After",
@@ -1502,8 +1723,12 @@ fn system() -> Vec<Group> {
                     false,
                 ),
             ],
+        ),
+        group(
+            "Graphics Card",
+            vec![text(&["render-device"], "Device Path, Read at Startup")],
         )
-        .described("The graphics card is a path like /dev/dri/card1, the primary one when empty"),
+        .described("A path like /dev/dri/card1, the primary card when empty"),
         group(
             "Logging",
             vec![
@@ -1568,7 +1793,7 @@ pub fn output_groups() -> Vec<Group> {
                 choice(
                     &["adaptive-sync"],
                     "Variable Refresh Rate",
-                    "Matches the refresh rate to what is on screen, if the display supports it",
+                    "Follows what is on screen, if the display can",
                     SYNC,
                     "fullscreen",
                 ),
@@ -1596,7 +1821,7 @@ pub fn output_groups() -> Vec<Group> {
                 pick(
                     &["split"],
                     "Container Split",
-                    "How a window that joins a tiling container here is split off. Needs tiling containers",
+                    "Needs tiling containers",
                     SPLIT,
                     "Default",
                 ),
@@ -1710,10 +1935,15 @@ pub fn output_groups() -> Vec<Group> {
         )
         .described("Fine tuning for HDR, only used while HDR is on"),
         group(
-            "Color and Games",
+            "Color",
             vec![
                 text(&["icc-profile"], "ICC Profile Path"),
                 flag(&["color-management"], "Color Managed", "", true),
+            ],
+        ),
+        group(
+            "Games on This Display",
+            vec![
                 field(
                     &["content-type-hint"],
                     "Game Content Type",
@@ -1912,6 +2142,32 @@ pub fn rule_sections() -> Vec<RuleSection> {
                     "Whatever the App Says",
                 ),
                 text(&["tag"], "Give the Window a Tag"),
+            ],
+        },
+        RuleSection {
+            title: "Own Titlebar",
+            subtitle: "For an app that draws its titlebar above the window, like kitty",
+            open: false,
+            any: false,
+            fields: vec![
+                int(
+                    &["csd-height"],
+                    "Titlebar Height",
+                    "In pixels, 38 for kitty. Needed by the two rows below",
+                    1,
+                    400,
+                    38,
+                )
+                .optional(),
+                float(
+                    &["csd-opacity"],
+                    "Titlebar Opacity",
+                    "From 0 (invisible) to 1",
+                    (0.0, 1.0, 0.05, 2),
+                    1.0,
+                )
+                .optional(),
+                flag(&["csd-blur"], "Blur Behind the Titlebar", "", false),
             ],
         },
         RuleSection {
@@ -2252,6 +2508,7 @@ pub fn container_groups() -> Vec<Group> {
             color(&["tabs", "inactive"], "Other Tabs", "#ffffff0d").optional(),
             color(&["tabs", "text"], "Title on the Focused Tab", "#e6e6f0ff").optional(),
             color(&["tabs", "inactive-text"], "Title on the Others", "#9aa0b8ff").optional(),
+            color(&["tabs", "urgent"], "Tab Asking for Attention", "#ff6b35ff").optional(),
         ],
     )
     .described(
@@ -2364,4 +2621,40 @@ pub fn cursor_groups() -> Vec<Group> {
         ],
     )
     .described("The theme is an XCursor folder name from ~/.icons or /usr/share/icons, and falls back to $XCURSOR_THEME, then default")]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_group_has_exactly_one_place() {
+        let mut placed: Vec<&str> = Vec::new();
+        for page in build() {
+            let Body::Tabs(tabs) = page.body else {
+                continue;
+            };
+            for section in tabs.into_iter().flat_map(|t| t.columns).flatten() {
+                if let Section::Rows(groups) = section {
+                    placed.extend(groups.iter().map(|g| g.title).filter(|t| !t.is_empty()));
+                }
+            }
+        }
+        let mut all: Vec<&str> = [
+            appearance(),
+            effects(),
+            multitasking(),
+            keyboard(),
+            system(),
+        ]
+        .into_iter()
+        .chain([startup(), cursor_groups(), container_groups()])
+        .flatten()
+        .map(|g| g.title)
+        .filter(|t| !t.is_empty())
+        .collect();
+        placed.sort_unstable();
+        all.sort_unstable();
+        assert_eq!(placed, all);
+    }
 }

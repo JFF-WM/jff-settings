@@ -6,8 +6,9 @@
 //! block uses jff's defaults and shows a Customize button, a block for a cable that isn't
 //! plugged in shows as a dashed tile. Dragging a tile writes `position X Y`.
 
-use crate::pages::{self, Group};
-use crate::widgets::{build_group_widgets, build_groups, parse_mode_value, refs};
+use crate::layout::{self, View};
+use crate::pages;
+use crate::widgets::{build_group_widgets, parse_mode_value, refs};
 use crate::{lists, Ctx};
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -59,7 +60,13 @@ struct Ui {
     last_width: Cell<i32>,
     picker: gtk::Box,
     building: Cell<bool>,
-    details: gtk::Box,
+    /// The selected display's settings, one box per tab of [`TABS`].
+    details: [gtk::Box; 3],
+    /// Name and model of the selected display, with the room it takes.
+    info: adw::PreferencesGroup,
+    size_row: adw::ActionRow,
+    /// Reset or delete the selected display's block.
+    block: gtk::Box,
     drag: RefCell<Option<DragState>>,
 }
 
@@ -89,9 +96,7 @@ fn find_output(cfg: &JffConfig, name: &str) -> Option<Vec<String>> {
     (0..count).find_map(|i| {
         let key = format!("output#{i}");
         match cfg.args(&["outputs", key.as_str()]).first() {
-            Some(Arg::Str(found)) if found == name => {
-                Some(vec!["outputs".to_owned(), key])
-            }
+            Some(Arg::Str(found)) if found == name => Some(vec!["outputs".to_owned(), key]),
             _ => None,
         }
     })
@@ -163,7 +168,14 @@ fn snap(
 
 // page
 
-pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
+/// Id, title and icon of the tabs right of the map.
+pub const TABS: [(&str, &str, &str); 3] = [
+    ("screen", "Screen", "video-display-symbolic"),
+    ("color", "HDR and Color", "color-select-symbolic"),
+    ("gaming", "Gaming", "applications-games-symbolic"),
+];
+
+pub fn view(base: &Ctx) -> View {
     // edits made on this page also redraw the canvas
     let redraw: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::default();
     let ctx = Ctx {
@@ -194,7 +206,18 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
     picker.add_css_class("linked");
     picker.set_halign(gtk::Align::Center);
     picker.set_margin_top(12);
-    let details = gtk::Box::new(gtk::Orientation::Vertical, 24);
+    let details: [gtk::Box; 3] =
+        std::array::from_fn(|_| gtk::Box::new(gtk::Orientation::Vertical, 24));
+    let property = |title: &str| {
+        let row = adw::ActionRow::new();
+        row.set_title(title);
+        row.add_css_class("property");
+        row
+    };
+    let info = adw::PreferencesGroup::new();
+    let size_row = property("Size on the Desktop");
+    info.add(&size_row);
+    let block = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
     let ui = Rc::new(Ui {
         ctx: ctx.clone(),
@@ -208,6 +231,9 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
         picker: picker.clone(),
         building: Cell::new(false),
         details: details.clone(),
+        info: info.clone(),
+        size_row,
+        block: block.clone(),
         drag: RefCell::new(None),
     });
     {
@@ -259,11 +285,10 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
     }
     canvas.add_controller(drag);
 
-    let page = adw::PreferencesPage::new();
-
     let arrange = adw::PreferencesGroup::new();
-    arrange.set_title("Displays");
-    arrange.set_description(Some("Drag a display to move it, edges snap together"));
+    arrange.set_description(Some(
+        "Drag a display to move it, edges snap together. Click one to edit it",
+    ));
     let refresh = lists::flat_button("view-refresh-symbolic", "Look for Displays Again");
     {
         let weak = Rc::downgrade(&ui);
@@ -281,13 +306,32 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
     frame.append(&canvas);
     arrange.add(&frame);
     arrange.add(&picker);
-    page.add(&arrange);
 
-    let details_group = adw::PreferencesGroup::new();
-    details_group.add(&details);
-    page.add(&details_group);
+    let left = layout::column();
+    left.append(&arrange);
+    left.append(&info);
+    left.append(&block);
 
-    build_groups(&page, extra, &[], &ctx);
+    let stack = adw::ViewStack::new();
+    stack.set_vhomogeneous(false);
+    let shared = [Vec::new(), pages::color_groups(), pages::gaming_groups()];
+    for (((id, title, icon), detail), groups) in TABS.iter().zip(&details).zip(shared) {
+        let body = layout::column();
+        body.append(detail);
+        for group in build_group_widgets(&groups, &[], &ctx) {
+            body.append(&group);
+        }
+        stack.add_titled_with_icon(&body, Some(id), title, icon);
+    }
+    let right = layout::column();
+    right.append(&layout::switcher(&stack));
+    right.append(&stack);
+
+    let columns = layout::split(&[left.clone(), right]);
+    // the map takes what the rows leave
+    columns.set_widget_name("");
+    columns.set_homogeneous(false);
+    let page = layout::scroller(&columns, 1400);
 
     let add_group = adw::PreferencesGroup::new();
     add_group.set_title("Add a Display");
@@ -342,7 +386,7 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
         });
     }
     add_group.add(&add);
-    page.add(&add_group);
+    left.append(&add_group);
 
     // Every callback above holds only a weak reference to `ui`, so without an owner it would be
     // dropped when this function returns: the canvas would stay empty and nothing would react.
@@ -355,13 +399,22 @@ pub fn page(extra: &[Group], base: &Ctx) -> gtk::Widget {
     }
 
     ui.rebuild_all();
-    page.upcast()
+    View {
+        widget: page.upcast(),
+        tabs: Some(stack),
+        splits: vec![columns],
+    }
 }
 
 impl Ui {
     /// Connected displays first, then blocks of the config that name something else.
     fn names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self.screens.borrow().iter().map(|d| d.name.clone()).collect();
+        let mut names: Vec<String> = self
+            .screens
+            .borrow()
+            .iter()
+            .map(|d| d.name.clone())
+            .collect();
         for name in configured_names(&self.ctx.cfg.borrow()) {
             if !names.contains(&name) {
                 names.push(name);
@@ -516,10 +569,7 @@ impl Ui {
         for name in names {
             let detected = screens.iter().find(|d| d.name == name);
             let root = find_output(&cfg, &name);
-            let read = |key: &str| {
-                root.as_ref()
-                    .map(|r| sub(r, key))
-            };
+            let read = |key: &str| root.as_ref().map(|r| sub(r, key));
             let cfg_mode = read("mode")
                 .and_then(|p| cfg.get_str(&refs(&p)))
                 .and_then(|v| parse_mode_value(&v));
@@ -544,7 +594,10 @@ impl Ui {
             } else {
                 detected.map_or_else(|| "normal".to_owned(), |d| d.transform.clone())
             };
-            let turned = matches!(transform.as_str(), "90" | "270" | "flipped-90" | "flipped-270");
+            let turned = matches!(
+                transform.as_str(),
+                "90" | "270" | "flipped-90" | "flipped-270"
+            );
             let scale = if root.is_some() {
                 read("scale")
                     .and_then(|p| cfg.get_float(&refs(&p)))
@@ -553,7 +606,11 @@ impl Ui {
                 detected.map_or(1.0, |d| d.scale)
             };
             let scale = if scale > 0.0 { scale } else { 1.0 };
-            let (pw, ph) = if turned { (mode_h, mode_w) } else { (mode_w, mode_h) };
+            let (pw, ph) = if turned {
+                (mode_h, mode_w)
+            } else {
+                (mode_w, mode_h)
+            };
             let w = ((pw as f64) / scale).round() as i64;
             let h = ((ph as f64) / scale).round() as i64;
             let position = read("position")
@@ -631,6 +688,24 @@ impl Ui {
         tile
     }
 
+    fn show_info(&self, items: &[Item]) {
+        let name = self.selected.borrow().clone();
+        let item = items.iter().find(|i| i.name == name);
+        self.info.set_visible(item.is_some());
+        let Some(item) = item else { return };
+        let screens = self.screens.borrow();
+        let detected = screens.iter().find(|d| d.name == name);
+        let model = match detected {
+            Some(d) if !d.description.is_empty() => d.description.clone(),
+            Some(_) => "Connected".to_owned(),
+            None => "Not connected right now".to_owned(),
+        };
+        self.info.set_title(&escape(&item.name));
+        self.info.set_description(Some(&escape(&model)));
+        self.size_row
+            .set_subtitle(&format!("{} × {}", item.w, item.h));
+    }
+
     fn relayout(self: &Rc<Self>) {
         let width = self.canvas.width();
         if width <= 0 {
@@ -643,6 +718,7 @@ impl Ui {
         self.tiles.borrow_mut().clear();
 
         let items = self.items();
+        self.show_info(&items);
         if items.is_empty() {
             self.empty.set_size_request(width, CANVAS_HEIGHT);
             self.canvas.put(&self.empty, 0.0, 0.0);
@@ -652,7 +728,10 @@ impl Ui {
         let max_x = items.iter().map(|i| i.x + i.w).max().unwrap_or(1);
         let min_y = items.iter().map(|i| i.y).min().unwrap_or(0);
         let max_y = items.iter().map(|i| i.y + i.h).max().unwrap_or(1);
-        let (span_x, span_y) = (((max_x - min_x).max(1)) as f64, ((max_y - min_y).max(1)) as f64);
+        let (span_x, span_y) = (
+            ((max_x - min_x).max(1)) as f64,
+            ((max_y - min_y).max(1)) as f64,
+        );
         // room around the displays so one can be dragged to any side
         let pad_x = (span_x * 0.25).max(300.0);
         let pad_y = (span_y * 0.35).max(200.0);
@@ -765,33 +844,40 @@ impl Ui {
     // settings of the selected display
 
     fn rebuild_details(self: &Rc<Self>) {
-        while let Some(child) = self.details.first_child() {
-            self.details.remove(&child);
+        for holder in self.details.iter().chain([&self.block]) {
+            while let Some(child) = holder.first_child() {
+                holder.remove(&child);
+            }
         }
         let name = self.selected.borrow().clone();
         if name.is_empty() {
             return;
         }
-        let detected = self.screens.borrow().iter().find(|d| d.name == name).cloned();
+        let detected = self
+            .screens
+            .borrow()
+            .iter()
+            .find(|d| d.name == name)
+            .cloned();
         let root = find_output(&self.ctx.cfg.borrow(), &name);
-        let summary = match &detected {
-            Some(d) if !d.description.is_empty() => d.description.clone(),
-            Some(_) => "Connected".to_owned(),
-            None => "Not connected right now".to_owned(),
-        };
 
         let Some(root) = root else {
-            self.details.append(&self.defaults_group(&name, &summary, detected.as_ref()));
+            for holder in &self.details {
+                holder.append(&self.defaults_group(&name, detected.as_ref()));
+            }
             return;
         };
 
-        let groups = build_group_widgets(&pages::output_groups(), &root, &self.ctx);
-        if let Some(first) = groups.first() {
-            first.set_title(&escape(&name));
-            first.set_description(Some(&escape(&summary)));
-        }
-        for group in &groups {
-            self.details.append(group);
+        let titles: [&[&str]; 3] = [
+            &["Display", "Position"],
+            &["HDR", "Picture", "Color"],
+            &["Games on This Display"],
+        ];
+        for (holder, titles) in self.details.iter().zip(titles) {
+            let groups = pages::only(pages::output_groups(), titles);
+            for group in build_group_widgets(&groups, &root, &self.ctx) {
+                holder.append(&group);
+            }
         }
 
         let connected = detected.is_some();
@@ -822,7 +908,7 @@ impl Ui {
         }
         row.add_suffix(&button);
         reset.add(&row);
-        self.details.append(&reset);
+        self.block.append(&reset);
     }
 
     /// Takes the block out of the config and redraws everything.
@@ -862,12 +948,10 @@ impl Ui {
     fn defaults_group(
         self: &Rc<Self>,
         name: &str,
-        summary: &str,
         detected: Option<&modes::Display>,
     ) -> adw::PreferencesGroup {
         let group = adw::PreferencesGroup::new();
-        group.set_title(&escape(name));
-        group.set_description(Some(&escape(summary)));
+        group.set_title("Using the Defaults");
 
         let property = |title: &str, value: &str| {
             let row = adw::ActionRow::new();
@@ -893,7 +977,9 @@ impl Ui {
         if let Some(d) = detected {
             let off = adw::SwitchRow::new();
             off.set_title("Turn Off This Display");
-            off.set_subtitle("It stays connected but shows nothing. This also adds it to the config");
+            off.set_subtitle(
+                "It stays connected but shows nothing. This also adds it to the config",
+            );
             off.set_active(!d.enabled);
             let (weak, d) = (Rc::downgrade(self), d.clone());
             off.connect_active_notify(move |r| {

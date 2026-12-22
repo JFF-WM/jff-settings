@@ -6,11 +6,10 @@
 //! writes those strings, a layout and its variant are the same position in the first two. With
 //! no registry on the system the page falls back to text entries.
 
-use crate::extras;
 use crate::lists::{empty_state, flat_button, later, trash_button, Dynamic};
-use crate::pages::{self, Group};
+use crate::pages;
 use crate::rules::{picker_popover, suggestion, Suggestion};
-use crate::widgets::build_groups;
+use crate::widgets::build_group_widgets;
 use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
@@ -89,17 +88,12 @@ struct State {
     list: Dynamic,
 }
 
-pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
+/// Layouts, options and model from the XKB registry.
+pub fn groups(base: &Ctx) -> Vec<adw::PreferencesGroup> {
     let rules = base.cfg.borrow().get_str(&RULES).unwrap_or_default();
     let Some(reg) = Registry::load(&rules) else {
         // nothing to offer lists from: the names are typed
-        let page = adw::PreferencesPage::new();
-        build_groups(&page, &pages::keyboard_text_fallback(), &[], base);
-        build_groups(&page, groups, &[], base);
-        for group in extras::tap_hold_groups(base) {
-            page.add(&group);
-        }
-        return page.upcast();
+        return build_group_widgets(&pages::keyboard_text_fallback(), &[], base);
     };
     let reg = Rc::new(reg);
 
@@ -124,8 +118,6 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
             })
         },
     };
-
-    let page = adw::PreferencesPage::new();
 
     // layouts
     let list = Dynamic::new(
@@ -156,17 +148,8 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
         )));
         state.list.group.set_header_suffix(Some(&add));
     }
-    page.add(&state.list.group);
     fill_layouts(&state);
-
-    // options
-    page.add(&options_group(&ctx, &reg));
-
-    // typing, hotkeys, rules file
-    build_groups(&page, groups, &[], &ctx);
-    for group in extras::tap_hold_groups(&ctx) {
-        page.add(&group);
-    }
+    let options = options_group(&ctx, &reg);
 
     // model
     let hardware = adw::PreferencesGroup::new();
@@ -175,10 +158,9 @@ pub fn page(groups: &[Group], base: &Ctx) -> gtk::Widget {
         "Only matters for a keyboard with keys the generic model doesn't know",
     ));
     hardware.add(&model_row(&ctx, &reg));
-    page.add(&hardware);
 
     update_hint(&hint, &base.cfg.borrow());
-    page.upcast()
+    vec![state.list.group.clone(), options, hardware]
 }
 
 fn update_hint(hint: &adw::ActionRow, cfg: &JffConfig) {

@@ -811,6 +811,9 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     if let Some(opacity) = cfg.get_float(&[node, "opacity"]) {
         does.push(format!("{}% opaque", (opacity * 100.0).round() as i64));
     }
+    if let Some(height) = cfg.get_int(&[node, "csd-height"]) {
+        does.push(format!("{height} px titlebar"));
+    }
     if let [Arg::Int(w), Arg::Int(h)] = cfg.args(&[node, "scale-resolution"]).as_slice() {
         does.push(format!("drawn at {w} × {h}"));
     }
@@ -883,6 +886,11 @@ fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
                 .to_owned(),
         );
     }
+    if !cfg.has(&[node, "csd-height"])
+        && (cfg.has(&[node, "csd-opacity"]) || pretty_flag(cfg, node, "csd-blur"))
+    {
+        return Some("Titlebar Opacity and Blur need a Titlebar Height".to_owned());
+    }
     if floating && maximized {
         return Some("Floating and Open Maximized ask for opposite things".to_owned());
     }
@@ -930,7 +938,7 @@ fn refresh_rows(rows: &RefCell<Vec<RuleRow>>, cfg: &RefCell<JffConfig>) {
 
 // the page
 
-pub fn rules_page(base: &Ctx) -> gtk::Widget {
+pub fn rules_group(base: &Ctx) -> adw::PreferencesGroup {
     // every edit also brings the folded rows up to date
     let live: Rc<RefCell<Vec<RuleRow>>> = Rc::default();
     let ctx = Ctx {
@@ -945,7 +953,6 @@ pub fn rules_page(base: &Ctx) -> gtk::Widget {
         },
     };
 
-    let page = adw::PreferencesPage::new();
     let list = Dynamic::new(
         "Window Rules",
         "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list. A window that changes its title later is checked again for its tag, look and container",
@@ -966,9 +973,8 @@ pub fn rules_page(base: &Ctx) -> gtk::Widget {
         },
     );
     list.group.set_header_suffix(Some(&add_button));
-    page.add(&list.group);
     fill_rules(&list, &ctx, &live);
-    page.upcast()
+    list.group
 }
 
 fn add_rule(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, app_id: &str) {

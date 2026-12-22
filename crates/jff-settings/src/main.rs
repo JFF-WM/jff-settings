@@ -1,17 +1,20 @@
 mod displays;
 mod extras;
 mod keyboard;
+mod layout;
 mod lists;
 mod pages;
 mod rules;
 mod widgets;
+
+use layout::View;
 
 use adw::prelude::*;
 use gtk4 as gtk;
 use jff_settings_core::JffConfig;
 use libadwaita as adw;
 use pages::Body;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const APP_ID: &str = "dev.jff.Settings";
@@ -26,56 +29,46 @@ pub(crate) struct Ctx {
     pub(crate) toast: Rc<dyn Fn(String)>,
 }
 
-fn icon(page_id: &str) -> &'static str {
+/// Icon and badge color of a page in the sidebar.
+fn icon(page_id: &str) -> (&'static str, &'static str) {
     match page_id {
-        "appearance" => "preferences-desktop-appearance-symbolic",
-        "effects" => "applications-graphics-symbolic",
-        "multitasking" => "view-grid-symbolic",
-        "containers" => "view-dual-symbolic",
-        "displays" => "video-display-symbolic",
-        "keyboard" => "input-keyboard-symbolic",
-        "pointer" => "input-mouse-symbolic",
-        "shortcuts" => "preferences-desktop-keyboard-shortcuts-symbolic",
-        "rules" => "window-new-symbolic",
-        "startup" => "system-run-symbolic",
-        _ => "preferences-system-symbolic",
+        "displays" => ("video-display-symbolic", "badge-blue"),
+        "input" => ("input-keyboard-symbolic", "badge-slate"),
+        "appearance" => ("preferences-desktop-appearance-symbolic", "badge-purple"),
+        "windows" => ("view-dual-symbolic", "badge-teal"),
+        "navigation" => ("view-grid-symbolic", "badge-orange"),
+        "shortcuts" => (
+            "preferences-desktop-keyboard-shortcuts-symbolic",
+            "badge-orange",
+        ),
+        "system" => ("preferences-system-symbolic", "badge-red"),
+        _ => ("preferences-system-symbolic", "badge-slate"),
     }
 }
 
-/// The color of the badge behind a page's icon in the sidebar.
-fn badge(page_id: &str) -> &'static str {
+/// The sidebar heading that starts above a page.
+fn heading(page_id: &str) -> Option<&'static str> {
     match page_id {
-        "displays" => "badge-blue",
-        "appearance" => "badge-purple",
-        "effects" => "badge-pink",
-        "multitasking" => "badge-teal",
-        "containers" => "badge-indigo",
-        "keyboard" => "badge-slate",
-        "pointer" => "badge-green",
-        "shortcuts" => "badge-orange",
-        "rules" => "badge-yellow",
-        "startup" => "badge-red",
-        _ => "badge-slate",
+        "displays" => Some("Devices"),
+        "appearance" => Some("Desktop"),
+        "system" => Some("Computer"),
+        _ => None,
     }
 }
 
 const CSS: &str = "
 .page-badge {
-    min-width: 30px;
-    min-height: 30px;
-    border-radius: 9px;
+    min-width: 24px;
+    min-height: 24px;
+    border-radius: 7px;
     color: white;
     box-shadow: inset 0 -1px 0 alpha(black, 0.18), 0 1px 2px alpha(black, 0.25);
 }
 .badge-blue   { background-image: linear-gradient(135deg, #62a0ea, #1c71d8); }
 .badge-purple { background-image: linear-gradient(135deg, #c061cb, #813d9c); }
-.badge-pink   { background-image: linear-gradient(135deg, #ee6fa6, #c64600); }
 .badge-teal   { background-image: linear-gradient(135deg, #5bc8af, #1a8d9e); }
-.badge-indigo { background-image: linear-gradient(135deg, #8a7fe0, #4a3a9c); }
 .badge-slate  { background-image: linear-gradient(135deg, #9a9996, #5e5c64); }
-.badge-green  { background-image: linear-gradient(135deg, #57e389, #26a269); }
 .badge-orange { background-image: linear-gradient(135deg, #ffa348, #e66100); }
-.badge-yellow { background-image: linear-gradient(135deg, #f8e45c, #d99a06); }
 .badge-red    { background-image: linear-gradient(135deg, #ff7b63, #c01c28); }
 
 .display-canvas {
@@ -101,12 +94,24 @@ const CSS: &str = "
 .display-tile.disconnected { border-style: dashed; opacity: 0.7; }
 
 .applied { color: @success_color; font-weight: 600; }
+.page-title { font-size: 1.3em; font-weight: 800; }
+.nav-heading { font-size: 0.8em; font-weight: 800; padding: 10px 10px 2px; }
+
 ";
 
-fn load_css() {
+const DARK_CSS: &str = "
+@define-color window_bg_color #1d1d21;
+@define-color headerbar_bg_color #1d1d21;
+@define-color sidebar_bg_color #27272c;
+@define-color card_bg_color #2b2b30;
+@define-color popover_bg_color #303036;
+@define-color dialog_bg_color #2b2b30;
+";
+
+fn add_css(css: &str) -> gtk::CssProvider {
     let provider = gtk::CssProvider::new();
     #[allow(deprecated)]
-    provider.load_from_data(CSS);
+    provider.load_from_data(css);
     if let Some(display) = gtk::gdk::Display::default() {
         gtk::style_context_add_provider_for_display(
             &display,
@@ -114,6 +119,27 @@ fn load_css() {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
     }
+    provider
+}
+
+fn load_css() {
+    add_css(CSS);
+    // dark unless the desktop asks for light, with its own greys
+    let style = adw::StyleManager::default();
+    style.set_color_scheme(adw::ColorScheme::PreferDark);
+    let greys: Rc<RefCell<Option<gtk::CssProvider>>> = Rc::default();
+    let apply = move |style: &adw::StyleManager| {
+        if let (Some(old), Some(display)) =
+            (greys.borrow_mut().take(), gtk::gdk::Display::default())
+        {
+            gtk::style_context_remove_provider_for_display(&display, &old);
+        }
+        if style.is_dark() {
+            *greys.borrow_mut() = Some(add_css(DARK_CSS));
+        }
+    };
+    apply(&style);
+    style.connect_dark_notify(apply);
 }
 
 fn main() -> gtk::glib::ExitCode {
@@ -192,8 +218,10 @@ fn build_ui(app: &adw::Application) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title(TITLE)
-        .default_width(980)
-        .default_height(640)
+        .default_width(1280)
+        .default_height(800)
+        .width_request(360)
+        .height_request(300)
         .build();
 
     let cfg = match JffConfig::load() {
@@ -229,17 +257,15 @@ fn build_ui(app: &adw::Application) {
     let cfg = Rc::new(RefCell::new(cfg));
     let toasts = adw::ToastOverlay::new();
 
-    // a quiet "Applied" in the header after every good save
-    let applied = gtk::Revealer::new();
-    applied.set_transition_type(gtk::RevealerTransitionType::Crossfade);
-    {
-        let label = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        label.add_css_class("applied");
-        label.append(&gtk::Image::from_icon_name("emblem-ok-symbolic"));
-        label.append(&gtk::Label::new(Some("Applied")));
-        applied.set_child(Some(&label));
-    }
-    let applied_count = Rc::new(std::cell::Cell::new(0u32));
+    // stays in the header once something was saved, with the way back next to it
+    let applied = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    applied.add_css_class("applied");
+    applied.append(&gtk::Image::from_icon_name("emblem-ok-symbolic"));
+    applied.append(&gtk::Label::new(Some("Saved and applied")));
+    applied.set_visible(false);
+    let undo = gtk::Button::with_label("Undo");
+    undo.set_tooltip_text(Some("Take Back the Last Change (Ctrl+Z)"));
+    undo.set_sensitive(false);
 
     // saves go out half a second after the last edit, so typing in a field doesn't write
     // the file on every keystroke. jff watches it, a good save applies right away
@@ -247,27 +273,17 @@ fn build_ui(app: &adw::Application) {
     let save_now: Rc<dyn Fn()> = {
         let cfg = cfg.clone();
         let banner = banner.clone();
-        let (applied, applied_count) = (applied.clone(), applied_count.clone());
+        let (applied, undo) = (applied.clone(), undo.clone());
         Rc::new(move || {
             let result = cfg.borrow_mut().save();
             match result {
                 Ok(()) => {
                     banner.set_revealed(false);
-                    let generation = applied_count.get().wrapping_add(1);
-                    applied_count.set(generation);
-                    applied.set_reveal_child(true);
-                    let (applied, applied_count) = (applied.clone(), applied_count.clone());
-                    gtk::glib::timeout_add_local_once(
-                        std::time::Duration::from_millis(2_000),
-                        move || {
-                            // a newer save keeps it up a little longer
-                            if applied_count.get() == generation {
-                                applied.set_reveal_child(false);
-                            }
-                        },
-                    );
+                    undo.set_sensitive(cfg.borrow().can_undo());
+                    applied.set_visible(cfg.borrow().can_undo());
                 }
                 Err(e) => {
+                    applied.set_visible(false);
                     // a banner stays until the next good save: a toast is gone before it is read
                     show_error(
                         &banner,
@@ -311,50 +327,74 @@ fn build_ui(app: &adw::Application) {
 
     // pages
 
-    let pages = pages::build();
+    let pages = Rc::new(pages::build());
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
     stack.set_transition_duration(150);
-    for page in &pages {
-        let widget: gtk::Widget = match &page.body {
-            Body::Groups(groups) => {
-                let prefs = adw::PreferencesPage::new();
-                widgets::build_groups(&prefs, groups, &[], &ctx);
-                prefs.upcast()
+    let views: Rc<RefCell<Vec<View>>> = Rc::default();
+    let narrow = Rc::new(Cell::new(false));
+    // also how the pages catch up after an undo
+    let fill: Rc<dyn Fn()> = {
+        let (pages, stack, views) = (pages.clone(), stack.clone(), views.clone());
+        let (ctx, narrow) = (ctx.clone(), narrow.clone());
+        Rc::new(move || {
+            let shown = stack.visible_child_name();
+            let old_tabs: Vec<Option<String>> = views
+                .borrow()
+                .iter()
+                .map(|v| v.tabs.as_ref()?.visible_child_name().map(Into::into))
+                .collect();
+            while let Some(child) = stack.first_child() {
+                stack.remove(&child);
             }
-            Body::Outputs(extra) => displays::page(extra, &ctx),
-            Body::Rules => rules::rules_page(&ctx),
-            Body::Binds => lists::binds_page(&ctx),
-            Body::Pointer => lists::pointer_page(&ctx),
-            Body::Containers => lists::containers_page(&ctx),
-            Body::Keyboard(groups) => keyboard::page(groups, &ctx),
-        };
-        stack.add_named(&widget, Some(page.id));
-    }
+            let built: Vec<View> = pages
+                .iter()
+                .map(|page| match &page.body {
+                    Body::Displays => displays::view(&ctx),
+                    Body::Tabs(tabs) => layout::tabbed(tabs, &ctx),
+                })
+                .collect();
+            for (i, (page, view)) in pages.iter().zip(&built).enumerate() {
+                stack.add_named(&view.widget, Some(page.id));
+                if let (Some(tabs), Some(Some(name))) = (&view.tabs, old_tabs.get(i)) {
+                    tabs.set_visible_child_name(name);
+                }
+                for split in &view.splits {
+                    layout::set_narrow(split, narrow.get());
+                }
+            }
+            if let Some(name) = shown {
+                stack.set_visible_child_name(&name);
+            }
+            *views.borrow_mut() = built;
+        })
+    };
+    fill();
 
     // sidebar
 
     let sidebar_list = gtk::ListBox::new();
     sidebar_list.set_selection_mode(gtk::SelectionMode::Single);
     sidebar_list.add_css_class("navigation-sidebar");
-    for page in &pages {
+    for page in pages.iter() {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.set_margin_top(6);
-        row.set_margin_bottom(6);
-        row.set_margin_start(6);
-        row.set_margin_end(6);
+        row.set_margin_top(4);
+        row.set_margin_bottom(4);
+        row.set_margin_start(2);
+        row.set_margin_end(2);
+        let (symbol, badge) = icon(page.id);
         let badge_box = gtk::CenterBox::new();
         badge_box.add_css_class("page-badge");
-        badge_box.add_css_class(badge(page.id));
+        badge_box.add_css_class(badge);
         // a fixed square: the badge must not grow to fill the row, so nothing in it may expand
         badge_box.set_halign(gtk::Align::Center);
         badge_box.set_valign(gtk::Align::Center);
         badge_box.set_hexpand(false);
         badge_box.set_vexpand(false);
-        badge_box.set_size_request(30, 30);
-        let badge_icon = gtk::Image::from_icon_name(icon(page.id));
-        badge_icon.set_pixel_size(16);
+        badge_box.set_size_request(24, 24);
+        let badge_icon = gtk::Image::from_icon_name(symbol);
+        badge_icon.set_pixel_size(14);
         badge_icon.set_hexpand(false);
         badge_icon.set_vexpand(false);
         badge_icon.set_halign(gtk::Align::Center);
@@ -379,10 +419,27 @@ fn build_ui(app: &adw::Application) {
         .build();
     no_results.add_css_class("compact");
     sidebar_list.set_placeholder(Some(&no_results));
+    {
+        let pages = pages.clone();
+        sidebar_list.set_header_func(move |row, _| {
+            let title = pages.get(row.index() as usize).and_then(|p| heading(p.id));
+            let label = title.map(|title| {
+                let label = gtk::Label::new(Some(title));
+                label.set_xalign(0.0);
+                label.add_css_class("nav-heading");
+                label.add_css_class("dim-label");
+                label
+            });
+            row.set_header(label.as_ref());
+        });
+    }
 
     let search_text: Rc<Vec<String>> = Rc::new(pages.iter().map(|p| p.search_text()).collect());
     let search_entry = gtk::SearchEntry::new();
-    search_entry.set_placeholder_text(Some("Search Settings"));
+    search_entry.set_placeholder_text(Some("Search settings  Ctrl F"));
+    search_entry.set_margin_start(10);
+    search_entry.set_margin_end(10);
+    search_entry.set_margin_bottom(6);
     let matches = {
         let (search_text, search_entry) = (search_text.clone(), search_entry.clone());
         move |index: usize| {
@@ -399,23 +456,39 @@ fn build_ui(app: &adw::Application) {
 
     let split = adw::NavigationSplitView::new();
 
-    let search_bar = gtk::SearchBar::new();
-    search_bar.set_child(Some(&search_entry));
-    search_bar.connect_entry(&search_entry);
-    search_bar.set_key_capture_widget(Some(&window));
-
-    let search_toggle = gtk::ToggleButton::new();
-    search_toggle.set_icon_name("system-search-symbolic");
-    search_toggle.set_tooltip_text(Some("Search (Ctrl+F)"));
-    search_bar
-        .bind_property("search-mode-enabled", &search_toggle, "active")
-        .bidirectional()
-        .sync_create()
-        .build();
+    search_entry.set_key_capture_widget(Some(&window));
+    // the tab that holds what was searched for
+    let show_tab: Rc<dyn Fn()> = {
+        let (pages, views) = (pages.clone(), views.clone());
+        let (list, entry) = (sidebar_list.clone(), search_entry.clone());
+        Rc::new(move || {
+            let query = entry.text().to_lowercase();
+            let Some(index) = list.selected_row().map(|r| r.index() as usize) else {
+                return;
+            };
+            let views = views.borrow();
+            let (Some(page), Some(view)) = (pages.get(index), views.get(index)) else {
+                return;
+            };
+            let (Body::Tabs(tabs), Some(stack), false) =
+                (&page.body, &view.tabs, query.trim().is_empty())
+            else {
+                return;
+            };
+            let found = tabs.iter().find(|tab| {
+                let text = tab.search_text();
+                query.split_whitespace().all(|word| text.contains(word))
+            });
+            if let Some(tab) = found {
+                stack.set_visible_child_name(tab.id);
+            }
+        })
+    };
 
     {
         // keep a page selected that is actually visible, and let Enter jump to the first hit
         let (list, matches, count) = (sidebar_list.clone(), matches.clone(), pages.len());
+        let show_tab = show_tab.clone();
         search_entry.connect_search_changed(move |_| {
             list.invalidate_filter();
             let current = list.selected_row().map(|r| r.index() as usize);
@@ -424,6 +497,7 @@ fn build_ui(app: &adw::Application) {
                     list.select_row(list.row_at_index(first as i32).as_ref());
                 }
             }
+            show_tab();
         });
     }
     {
@@ -449,14 +523,13 @@ fn build_ui(app: &adw::Application) {
         .build();
 
     let sidebar_header = adw::HeaderBar::new();
-    sidebar_header.pack_start(&search_toggle);
     sidebar_header.pack_end(&menu_button);
     let sidebar_scroll = gtk::ScrolledWindow::new();
     sidebar_scroll.set_vexpand(true);
     sidebar_scroll.set_child(Some(&sidebar_list));
     let sidebar_view = adw::ToolbarView::new();
     sidebar_view.add_top_bar(&sidebar_header);
-    sidebar_view.add_top_bar(&search_bar);
+    sidebar_view.add_top_bar(&search_entry);
     sidebar_view.set_content(Some(&sidebar_scroll));
     let sidebar_page = adw::NavigationPage::new(&sidebar_view, "Settings");
 
@@ -468,6 +541,12 @@ fn build_ui(app: &adw::Application) {
     toasts.set_child(Some(&content_box));
     let content_view = adw::ToolbarView::new();
     let content_header = adw::HeaderBar::new();
+    content_header.set_show_title(false);
+    let title = gtk::Label::new(None);
+    title.add_css_class("page-title");
+    title.set_margin_start(18);
+    content_header.pack_start(&title);
+    content_header.pack_end(&undo);
     content_header.pack_end(&applied);
     content_view.add_top_bar(&content_header);
     content_view.set_content(Some(&toasts));
@@ -476,22 +555,25 @@ fn build_ui(app: &adw::Application) {
 
     split.set_sidebar(Some(&sidebar_page));
     split.set_content(Some(&content_page));
-    split.set_min_sidebar_width(240.0);
-    split.set_max_sidebar_width(300.0);
+    split.set_min_sidebar_width(236.0);
+    split.set_max_sidebar_width(260.0);
 
     {
         let entries: Vec<(&'static str, &'static str)> =
             pages.iter().map(|p| (p.id, p.title)).collect();
         let stack = stack.clone();
         let content_page = content_page.clone();
+        let show_tab = show_tab.clone();
         sidebar_list.connect_row_selected(move |_, row| {
             let Some(row) = row else { return };
-            if let Some((id, title)) = usize::try_from(row.index())
+            if let Some((id, name)) = usize::try_from(row.index())
                 .ok()
                 .and_then(|i| entries.get(i))
             {
                 stack.set_visible_child_name(id);
-                content_page.set_title(title);
+                content_page.set_title(name);
+                title.set_label(name);
+                show_tab();
             }
         });
     }
@@ -505,14 +587,67 @@ fn build_ui(app: &adw::Application) {
         sidebar_list.select_row(Some(&first));
     }
 
-    // narrow windows: sidebar and content take turns, like the real Settings
-    let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        560.0,
-        adw::LengthUnit::Sp,
-    ));
-    breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
-    window.add_breakpoint(breakpoint);
+    // only one breakpoint applies at a time: first the columns stack, then sidebar and content
+    // take turns
+    let stack_columns: Rc<dyn Fn(bool)> = {
+        let (views, narrow) = (views.clone(), narrow.clone());
+        Rc::new(move |on| {
+            narrow.set(on);
+            for split in views.borrow().iter().flat_map(|v| &v.splits) {
+                layout::set_narrow(split, on);
+            }
+        })
+    };
+    for (width, collapse) in [(1080.0, false), (760.0, true)] {
+        let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            width,
+            adw::LengthUnit::Sp,
+        ));
+        if collapse {
+            breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
+        }
+        let apply = stack_columns.clone();
+        breakpoint.connect_apply(move |_| apply(true));
+        let unapply = stack_columns.clone();
+        breakpoint.connect_unapply(move |_| unapply(false));
+        window.add_breakpoint(breakpoint);
+    }
+
+    // undo
+
+    let undo_action = gtk::gio::SimpleAction::new("undo", None);
+    {
+        let (cfg, pending, save_now) = (cfg.clone(), pending.clone(), save_now.clone());
+        let (toast, fill, applied) = (ctx.toast.clone(), fill.clone(), applied.clone());
+        let undo = undo.clone();
+        undo_action.connect_activate(move |_, _| {
+            // an edit still waiting for its save is the one to take back
+            if let Some(id) = pending.borrow_mut().take() {
+                id.remove();
+                save_now();
+            }
+            if !cfg.borrow().can_undo() {
+                return;
+            }
+            let result = cfg.borrow_mut().undo();
+            match result {
+                Ok(()) => {
+                    fill();
+                    toast("Change undone".to_owned());
+                }
+                Err(e) => toast(format!("Couldn't undo: {e}")),
+            }
+            undo.set_sensitive(cfg.borrow().can_undo());
+            applied.set_visible(cfg.borrow().can_undo());
+        });
+    }
+    window.add_action(&undo_action);
+    app.set_accels_for_action("win.undo", &["<Control>z"]);
+    {
+        let action = undo_action.clone();
+        undo.connect_clicked(move |_| action.activate(None));
+    }
 
     // actions
 
@@ -530,8 +665,11 @@ fn build_ui(app: &adw::Application) {
 
     let search_action = gtk::gio::SimpleAction::new("search", None);
     {
-        let toggle = search_toggle.clone();
-        search_action.connect_activate(move |_, _| toggle.set_active(!toggle.is_active()));
+        let (entry, split) = (search_entry.clone(), split.clone());
+        search_action.connect_activate(move |_, _| {
+            split.set_show_content(false);
+            entry.grab_focus();
+        });
     }
     window.add_action(&search_action);
     app.set_accels_for_action("win.search", &["<Control>f"]);

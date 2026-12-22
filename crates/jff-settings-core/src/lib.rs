@@ -254,11 +254,19 @@ struct Part {
     backed_up: bool,
 }
 
+struct Change {
+    path: PathBuf,
+    before: Option<String>,
+    after: String,
+}
+
 pub struct JffConfig {
     /// `parts[0]` is the file jff loads, the others are what it includes.
     parts: Vec<Part>,
     /// No config file on disk yet.
     is_new: bool,
+    /// One entry per save, newest last.
+    history: Vec<Vec<Change>>,
 }
 
 impl JffConfig {
@@ -310,6 +318,7 @@ impl JffConfig {
             return Ok(Self {
                 parts: all,
                 is_new: true,
+                history: Vec::new(),
             });
         }
         let mut config = Self {
@@ -320,6 +329,7 @@ impl JffConfig {
                 backed_up: false,
             }],
             is_new: false,
+            history: Vec::new(),
         };
         config.load_includes(0, 0)?;
         Ok(config)
@@ -443,6 +453,8 @@ impl JffConfig {
     /// `<file>.pre-split.bak`. jff checks the result, and if it doesn't like it everything is put
     /// back. Gives back the files that were written.
     pub fn migrate_to_split(&mut self) -> Result<Vec<PathBuf>> {
+        // the files to put back are about to move
+        self.history.clear();
         if !self.can_split() {
             return Err(Error::Invalid(
                 "this config is already split, or has nothing to split".into(),
@@ -1012,6 +1024,59 @@ impl JffConfig {
             }
         }
         self.is_new = false;
+        let changes: Vec<Change> = written
+            .into_iter()
+            .map(|(path, before)| {
+                let after = fs::read_to_string(&path).unwrap_or_default();
+                Change {
+                    path,
+                    before,
+                    after,
+                }
+            })
+            .collect();
+        self.history.push(changes);
+        if self.history.len() > 100 {
+            self.history.remove(0);
+        }
+        Ok(())
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.history.is_empty()
+    }
+
+    /// Puts the files back to how they were before the last save and reads them again.
+    /// Refuses when one of them was edited since, so that edit isn't lost.
+    pub fn undo(&mut self) -> Result<()> {
+        let Some(changes) = self.history.pop() else {
+            return Ok(());
+        };
+        let edited = changes
+            .iter()
+            .any(|c| fs::read_to_string(&c.path).ok().as_deref() != Some(c.after.as_str()));
+        if edited {
+            self.history.clear();
+            return Err(Error::Invalid(
+                "the config was edited outside this window".to_owned(),
+            ));
+        }
+        for c in &changes {
+            match &c.before {
+                Some(text) => write_atomic(&c.path, text)?,
+                None => fs::remove_file(&c.path)?,
+            }
+        }
+        let mut fresh = Self::load_from(self.parts[0].path.clone())?;
+        // the .bak of the session is already there
+        for part in &mut fresh.parts {
+            part.backed_up = self
+                .parts
+                .iter()
+                .any(|old| old.path == part.path && old.backed_up);
+        }
+        fresh.history = std::mem::take(&mut self.history);
+        *self = fresh;
         Ok(())
     }
 }
@@ -1328,6 +1393,34 @@ mod tests {
         assert!(cfg.is_new() && cfg.is_split());
         assert_eq!(cfg.get_int(&["keyboard", "repeat-delay"]), Some(200));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn undo_puts_the_last_save_back() {
+        let dir = temp("undo");
+        let path = dir.join("config.kdl");
+        fs::write(&path, "gaps 4\n").unwrap();
+        let mut cfg = JffConfig::load_from(path.clone()).unwrap();
+        assert!(!cfg.can_undo());
+        cfg.set_int(&["gaps"], 8);
+        cfg.save().unwrap();
+        cfg.undo().unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "gaps 4\n");
+        assert_eq!(cfg.get_int(&["gaps"]), Some(4));
+        assert!(!cfg.can_undo());
+    }
+
+    #[test]
+    fn undo_keeps_an_edit_made_by_hand() {
+        let dir = temp("undo-edited");
+        let path = dir.join("config.kdl");
+        fs::write(&path, "gaps 4\n").unwrap();
+        let mut cfg = JffConfig::load_from(path.clone()).unwrap();
+        cfg.set_int(&["gaps"], 8);
+        cfg.save().unwrap();
+        fs::write(&path, "gaps 12\n").unwrap();
+        assert!(cfg.undo().is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "gaps 12\n");
     }
 
     #[test]

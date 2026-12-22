@@ -28,17 +28,18 @@ Needs the development packages of GTK 4.10 or newer and libadwaita 1.4 or newer.
 
 ## Pages
 
-| Page         | Settings                                                                                                                          |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Appearance   | gaps, radius, popup radius, server-side decorations, border (width, colors, animation)                                            |
-| Keyboard     | layout, variant, options, rules, model, repeat delay and rate, Num Lock                                                           |
-| Windows      | workspaces (count, per monitor), maximize new windows, drag modifier, global hotkeys, window animations, pointer on virtual displays |
-| Effects      | blur (with its lists), on-screen display, window switcher, overview, workspace wall, hot corner, zoom (including band and glass mode) |
-| Monitors     | one entry per output: off, position, mode (a list read from `wlr-randr`), variable refresh rate, HDR (SDR white, peak, tone mapping, content brightness), ICC profile, game hint, color management |
-| Window rules | add, edit, reorder and remove rules: match (app id, title, tag, dialog, restored) and actions, including render size, upscaling filter and frame rate |
-| Key bindings | add, edit and remove bindings; every action jff knows, with its arguments                                                         |
-| Startup      | `autostart` and `sh-autostart` lines                                                                                              |
-| System       | screenshots, logging, color management, tearing, power button, display sleep (`dpms-timeout`)                                     |
+| Page                 | Tabs                                  | Settings |
+| -------------------- | ------------------------------------- | -------- |
+| Displays             | Screen, HDR and Color, Gaming         | the monitor map, mode, scale, rotation, VRR, position; HDR, picture, ICC profile, color management; tearing, content type |
+| Keyboard and Pointer | Typing, Text Helpers, Mouse and Touch | layouts, options, model, repeat, app hotkeys; accents, emoji picker, spell suggestions, tap-hold; touchpad, mouse, single devices, touchscreens, cursor |
+| Appearance           | Windows, Effects                      | gaps, corners, decorations, border; blur, window animations, on-screen display |
+| Windows              | Behavior, Tiling and Tabs, App Rules  | workspaces, focus, dragging, freezing, unresponsive windows; containers, tabs, rules, templates; window rules |
+| Navigation           | Overview, Switcher and Zoom           | overview, workspace wall, hot corner; window switcher, zoom |
+| Shortcuts            |                                       | key bindings, with every action jff knows and its arguments |
+| System               | Startup, Capture and Clipboard, Power and Logs | restore apps, `autostart`, `sh-autostart`; screenshots, clipboard; power button, display sleep, graphics card, logging |
+
+Undo in the header (Ctrl+Z) takes back the last saved change, one step per save. It does nothing
+when the file was edited by hand since.
 
 ## Display modes
 
