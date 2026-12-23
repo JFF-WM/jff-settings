@@ -62,6 +62,8 @@ pub enum Kind {
         default: &'static str,
         optional: bool,
     },
+    /// A colour, or the word "wallpaper": jff takes it from the wallpaper then.
+    WallpaperColor { default: &'static str },
     /// Two numbers on one line, like `position X Y` or `open-size W H`. Can be reset.
     Pair {
         min: i64,
@@ -303,7 +305,7 @@ pub fn build() -> Vec<Page> {
                     "windows",
                     "Windows",
                     "focus-windows-symbolic",
-                    "gaps corners radius border color decorations title bar maximize fill",
+                    "gaps corners radius border color decorations title bar maximize fill wallpaper accent glow",
                     vec![
                         vec![Rows(only(appearance(), &["Windows"]))],
                         vec![Rows(only(appearance(), &["Border"]))],
@@ -565,6 +567,11 @@ fn choice(
 }
 
 impl Field {
+    fn hint(mut self, subtitle: &'static str) -> Self {
+        self.subtitle = subtitle;
+        self
+    }
+
     fn block_default(mut self, value: i64) -> Self {
         if let Kind::Int { block_default, .. } = &mut self.kind {
             *block_default = Some(value);
@@ -653,7 +660,7 @@ fn appearance() -> Vec<Group> {
         ("neon", "Neon"),
         ("aurora", "Aurora"),
     ];
-    const LOOK: &[(&str, &str)] = &[("plain", "Plain"), ("paper", "Paper")];
+    const LOOK: &[(&str, &str)] = &[("plain", "Plain"), ("paper", "Paper"), ("glow", "Glow")];
     vec![
         group(
             "Windows",
@@ -720,22 +727,35 @@ fn appearance() -> Vec<Group> {
                 choice(
                     &["border", "look"],
                     "Look",
-                    "Paper draws the border as a sheet around the window",
+                    "Paper is a sheet around the window. Glow blends the two focused colors and lights up what is around the window",
                     LOOK,
                     "plain",
                 ),
                 color(&["border", "color"], "Color", "#595966ff"),
-                color(&["border", "focus-color"], "Focused Color", "#598cf2ff"),
+                field(
+                    &["border", "focus-color"],
+                    "Focused Color",
+                    "Your own, or the strongest color of the wallpaper",
+                    Kind::WallpaperColor {
+                        default: "#598cf2ff",
+                    },
+                ),
                 field(
                     &["border", "focus-color-2"],
                     "Second Focused Color",
-                    "Needed for an animated border",
+                    "For an animated or glowing border. Not set, it is taken from the wallpaper when the focused color is",
                     Kind::Color {
                         default: "#598cf2ff",
                         optional: true,
                     },
                 ),
-                choice(&["border", "animate"], "Animation", "", ANIMATE, "none"),
+                choice(
+                    &["border", "animate"],
+                    "Animation",
+                    "Only with the plain look",
+                    ANIMATE,
+                    "none",
+                ),
                 int(
                     &["border", "period-ms"],
                     "Animation Period",
@@ -901,6 +921,7 @@ fn effects() -> Vec<Group> {
 }
 
 fn multitasking() -> Vec<Group> {
+    const OVERVIEW_STYLE: &[(&str, &str)] = &[("plain", "Plain"), ("glass", "Glass")];
     const MODIFIERS: &[(&str, &str)] = &[
         ("Alt", "Alt"),
         ("Super", "Super"),
@@ -1069,6 +1090,13 @@ fn multitasking() -> Vec<Group> {
         group(
             "Overview",
             vec![
+                choice(
+                    &["overview", "style"],
+                    "Style",
+                    "Glass floats every window with a shadow and a title bar. The selected one takes the border's focused color",
+                    OVERVIEW_STYLE,
+                    "plain",
+                ),
                 flag(
                     &["overview", "auto-open"],
                     "Open on an Empty Display",
@@ -1101,7 +1129,8 @@ fn multitasking() -> Vec<Group> {
                     &["overview", "selection-color"],
                     "Selection Color",
                     "#598cf299",
-                ),
+                )
+                .hint("Not used by the glass style"),
                 int(
                     &["overview", "border"],
                     "Workspace Border",
@@ -1185,7 +1214,7 @@ fn multitasking() -> Vec<Group> {
                 .optional(),
             ],
         )
-        .described("How a tiling container looks in the overview"),
+        .described("How a tiling container looks in the overview. The glass style shows only the name"),
         group(
             "Workspace Wall",
             vec![

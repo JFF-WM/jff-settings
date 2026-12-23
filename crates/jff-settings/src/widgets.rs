@@ -469,6 +469,9 @@ fn titled(row: &(impl IsA<adw::PreferencesRow> + IsA<adw::ActionRow>), field: &F
     row.set_use_markup(false);
 }
 
+/// What jff reads as "take this colour from the wallpaper".
+const WALLPAPER: &str = "wallpaper";
+
 fn clear_button(tooltip: &str) -> gtk::Button {
     let button = gtk::Button::from_icon_name("edit-undo-symbolic");
     button.set_valign(gtk::Align::Center);
@@ -790,6 +793,48 @@ pub fn build_row(
                 ctx.cfg
                     .borrow_mut()
                     .set_str(&refs(&path), &to_hex(&b.rgba()));
+                (ctx.changed)();
+            });
+            (row.upcast(), true)
+        }
+        Kind::WallpaperColor { default } => {
+            let row = adw::ActionRow::new();
+            titled(&row, field);
+            let button = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::new()));
+            button.set_valign(gtk::Align::Center);
+            let current = ctx.cfg.borrow().get_str(&refs(&path));
+            let taken = current.as_deref() == Some(WALLPAPER);
+            button.set_rgba(
+                &current
+                    .and_then(|c| gtk::gdk::RGBA::parse(c).ok())
+                    .or_else(|| gtk::gdk::RGBA::parse(*default).ok())
+                    .unwrap_or(gtk::gdk::RGBA::BLACK),
+            );
+            button.set_sensitive(!taken);
+            let toggle = gtk::ToggleButton::with_label("Wallpaper");
+            toggle.set_valign(gtk::Align::Center);
+            toggle.set_tooltip_text(Some("Take the color from the wallpaper"));
+            toggle.set_active(taken);
+            row.add_suffix(&toggle);
+            row.add_suffix(&button);
+            {
+                let (ctx, path) = (ctx.clone(), path.clone());
+                button.connect_rgba_notify(move |b| {
+                    ctx.cfg
+                        .borrow_mut()
+                        .set_str(&refs(&path), &to_hex(&b.rgba()));
+                    (ctx.changed)();
+                });
+            }
+            let ctx = ctx.clone();
+            toggle.connect_toggled(move |t| {
+                button.set_sensitive(!t.is_active());
+                let value = if t.is_active() {
+                    WALLPAPER.to_owned()
+                } else {
+                    to_hex(&button.rgba())
+                };
+                ctx.cfg.borrow_mut().set_str(&refs(&path), &value);
                 (ctx.changed)();
             });
             (row.upcast(), true)
