@@ -33,7 +33,7 @@ Needs the development packages of GTK 4.10 or newer and libadwaita 1.4 or newer.
 | Displays             | Screen, HDR and Color, Gaming         | the monitor map, mode, scale, rotation, VRR, position; HDR, picture, ICC profile, color management; tearing, late drawing, content type |
 | Keyboard and Pointer | Typing, Text Helpers, Mouse and Touch | layouts, options, model, repeat, app hotkeys; accents, emoji picker, spell suggestions, tap-hold; touchpad, mouse, single devices, touchscreens, cursor |
 | Appearance           | Theme, Windows, Effects               | dark or light, and the colors of each; gaps, corners, decorations, border; blur, window animations, on-screen display, bell |
-| Windows              | Behavior, Tiling and Tabs, App Rules  | workspaces, focus, dragging, freezing, unresponsive windows; containers, tabs, rules, templates; window rules |
+| Windows              | Behavior, Tiling and Tabs, App Rules  | workspaces, focus, dragging, freezing, unresponsive windows; containers, tabs, rules, templates; window rules, panels hidden from screen sharing |
 | Navigation           | Overview, Switcher and Zoom           | overview, workspace wall, hot corner; window switcher, zoom |
 | Shortcuts            |                                       | key bindings, with every action jff knows and its arguments |
 | System               | Startup, Capture and Clipboard, Power and Logs | restore apps, `autostart`, `sh-autostart`; screenshots, clipboard; power button, display sleep, restart after a hang, graphics card, logging |

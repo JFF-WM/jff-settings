@@ -132,6 +132,7 @@ pub enum Section {
     ContainerRules,
     LayoutRules,
     Rules,
+    HiddenLayers,
     Binds,
 }
 
@@ -368,8 +369,8 @@ pub fn build() -> Vec<Page> {
                     "rules",
                     "App Rules",
                     "window-new-symbolic",
-                    "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur program process keep alive running restart crash steam x11",
-                    vec![vec![Rules]],
+                    "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur program process keep alive running restart crash steam x11 hide private screen sharing share calls capture recordings screenshots layer panel launcher notifications",
+                    vec![vec![Rules], vec![HiddenLayers]],
                 ),
             ],
         ),
@@ -2297,6 +2298,18 @@ pub fn rule_sections() -> Vec<RuleSection> {
                 ),
                 text(&["tag"], "Give the Window a Tag"),
             ],
+        },
+        RuleSection {
+            title: "Screen Sharing",
+            subtitle: "What others see of this window",
+            open: false,
+            any: false,
+            fields: vec![flag(
+                &["hide-from-capture"],
+                "Hide From Screen Sharing",
+                "A black box in calls, recordings and screenshot apps. You still see it, and jff's own screenshots have it",
+                false,
+            )],
         },
         RuleSection {
             title: "Own Titlebar",

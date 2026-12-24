@@ -214,7 +214,7 @@ fn route(name: &str) -> &'static str {
         | "hide-behind-containers"
         | "container-template"
         | "layout-rule" => "layout",
-        "window-rule" | "container-rule" => "rules",
+        "window-rule" | "container-rule" | "layer-rule" => "rules",
         "overview" | "switcher" | "workspace-wall" | "hot-corner" => "overview",
         "blur" => "blur",
         _ => "misc",

@@ -91,6 +91,7 @@ fn groups(section: &Section, ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
         Section::ContainerRules => vec![lists::container_rules_group(ctx)],
         Section::LayoutRules => vec![lists::layout_rules_group(ctx)],
         Section::Rules => vec![rules::rules_group(ctx)],
+        Section::HiddenLayers => vec![lists::hidden_layers_group(ctx)],
         Section::Binds => lists::binds_groups(ctx),
     }
 }

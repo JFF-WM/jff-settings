@@ -844,6 +844,7 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
         ("floating", "floating"),
         ("always-on-top", "always on top"),
         ("sticky", "on every workspace"),
+        ("hide-from-capture", "hidden from screen sharing"),
         ("live-suggest", "live spell suggestions"),
         ("keep-alive", "keeps running if jff restarts"),
     ] {

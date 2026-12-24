@@ -416,6 +416,114 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
     }
 }
 
+// layer rules
+
+/// The `layer-rule` blocks: the panels screen sharing leaves out.
+pub fn hidden_layers_group(ctx: &Ctx) -> adw::PreferencesGroup {
+    let list = Dynamic::new(
+        "Panels Hidden From Screen Sharing",
+        "Panels, launchers and notifications that calls, recordings and screenshot apps don't show. You still see them",
+    );
+    let add = crate::rules::picker_button(
+        "list-add-symbolic",
+        "Add an Open Panel",
+        "No other panel is open. Type its name instead",
+        {
+            let ctx = ctx.clone();
+            Rc::new(move || {
+                let used = hidden_layers(&ctx);
+                ipc::layer_namespaces(&ipc::layers())
+                    .iter()
+                    .filter(|l| !l.namespace.is_empty() && !used.contains(&l.namespace))
+                    .map(|l| crate::rules::suggestion(&l.namespace, &l.namespace, &l.layer))
+                    .collect()
+            })
+        },
+        {
+            let (list, ctx) = (list.clone(), ctx.clone());
+            Rc::new(move |name: &str| add_hidden_layer(&list, &ctx, name))
+        },
+    );
+    list.group.set_header_suffix(Some(&add));
+    fill_hidden_layers(&list, ctx);
+    list.group
+}
+
+/// The name each `layer-rule` is for, in file order.
+fn hidden_layers(ctx: &Ctx) -> Vec<String> {
+    let cfg = ctx.cfg.borrow();
+    (0..cfg.count(&[], "layer-rule"))
+        .map(|i| {
+            let node = format!("layer-rule#{i}");
+            match cfg.get_prop(&[node.as_str(), "match"], "namespace") {
+                Some(Arg::Str(name)) => name,
+                _ => String::new(),
+            }
+        })
+        .collect()
+}
+
+fn add_hidden_layer(list: &Dynamic, ctx: &Ctx, name: &str) {
+    let name = name.trim();
+    if name.is_empty() {
+        return;
+    }
+    let known = hidden_layers(ctx).iter().position(|n| n == name);
+    {
+        let mut cfg = ctx.cfg.borrow_mut();
+        let index = known.unwrap_or_else(|| cfg.add(&[], "layer-rule", &[]));
+        let node = format!("layer-rule#{index}");
+        cfg.set_prop(
+            &[node.as_str(), "match"],
+            "namespace",
+            Arg::Str(name.to_owned()),
+        );
+        cfg.set_flag(&[node.as_str(), "hide-from-capture"], true);
+    }
+    (ctx.changed)();
+    let (list, ctx) = (list.clone(), ctx.clone());
+    later(move || fill_hidden_layers(&list, &ctx));
+}
+
+fn fill_hidden_layers(list: &Dynamic, ctx: &Ctx) {
+    list.clear();
+    for (i, name) in hidden_layers(ctx).into_iter().enumerate() {
+        let node = format!("layer-rule#{i}");
+        let row = adw::SwitchRow::new();
+        row.set_use_markup(false);
+        row.set_title(if name.is_empty() { "No Name" } else { &name });
+        let path = [node.as_str(), "hide-from-capture"];
+        row.set_active(ctx.cfg.borrow().has(&path) && ctx.cfg.borrow().flag(&path, false));
+        {
+            let (ctx, node) = (ctx.clone(), node.clone());
+            row.connect_active_notify(move |r| {
+                ctx.cfg
+                    .borrow_mut()
+                    .set_flag(&[node.as_str(), "hide-from-capture"], r.is_active());
+                (ctx.changed)();
+            });
+        }
+        let remove = trash_button("Remove");
+        {
+            let (ctx, list) = (ctx.clone(), list.clone());
+            remove.connect_clicked(move |_| {
+                ctx.cfg.borrow_mut().remove(&[node.as_str()]);
+                (ctx.changed)();
+                let (ctx, list) = (ctx.clone(), list.clone());
+                later(move || fill_hidden_layers(&list, &ctx));
+            });
+        }
+        row.add_suffix(&remove);
+        list.push(&row);
+    }
+    let add = entry("Add by Name");
+    {
+        let (ctx, list) = (ctx.clone(), list.clone());
+        add.connect_apply(move |r| add_hidden_layer(&list, &ctx, &r.text()));
+    }
+    list.push(&add);
+}
+
 // container rules
 
 pub fn container_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
