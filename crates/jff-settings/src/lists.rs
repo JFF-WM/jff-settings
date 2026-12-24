@@ -617,6 +617,8 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
                 ("not-app-id", "Not App ID"),
                 ("not-title", "Title Without"),
                 ("not-tag", "Not Tag"),
+                ("process", "Program"),
+                ("not-process", "Not Program"),
             ]
             .iter()
             .find_map(

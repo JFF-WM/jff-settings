@@ -302,6 +302,16 @@ pub fn build() -> Vec<Page> {
             "look style",
             vec![
                 tab(
+                    "theme",
+                    "Theme",
+                    "preferences-desktop-appearance-symbolic",
+                    "theme dark light mode accent color palette",
+                    vec![
+                        vec![Rows(only(theme(), &["Theme", "Light Colors"]))],
+                        vec![Rows(only(theme(), &["Dark Colors"]))],
+                    ],
+                ),
+                tab(
                     "windows",
                     "Windows",
                     "focus-windows-symbolic",
@@ -315,12 +325,12 @@ pub fn build() -> Vec<Page> {
                     "effects",
                     "Effects",
                     "applications-graphics-symbolic",
-                    "blur wallpaper animation fade zoom slide layer radius panel corners osd font",
+                    "blur wallpaper animation fade zoom slide layer radius panel corners osd font bell sound beep",
                     vec![
                         vec![Rows(only(effects(), &["Blur"]))],
                         vec![
                             Rows(only(effects(), &["Window Animations"])),
-                            Rows(only(appearance(), &["On-Screen Display"])),
+                            Rows(only(appearance(), &["On-Screen Display", "Bell"])),
                         ],
                     ],
                 ),
@@ -358,7 +368,7 @@ pub fn build() -> Vec<Page> {
                     "rules",
                     "App Rules",
                     "window-new-symbolic",
-                    "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur",
+                    "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur program process keep alive running restart crash steam x11",
                     vec![vec![Rules]],
                 ),
             ],
@@ -428,9 +438,9 @@ pub fn build() -> Vec<Page> {
                     "power",
                     "Power and Logs",
                     "system-shutdown-symbolic",
-                    "log file level power button suspend gpu render device dpms",
+                    "log file level power button suspend gpu render device dpms hang freeze crash restart deadlock",
                     vec![
-                        vec![Rows(only(system(), &["Power", "Graphics Card"]))],
+                        vec![Rows(only(system(), &["Power", "Recovery", "Graphics Card"]))],
                         vec![Rows(only(system(), &["Logging"]))],
                     ],
                 ),
@@ -731,13 +741,13 @@ fn appearance() -> Vec<Group> {
                     LOOK,
                     "plain",
                 ),
-                color(&["border", "color"], "Color", "#595966ff"),
+                color(&["border", "color"], "Color", "#4a4c5cff"),
                 field(
                     &["border", "focus-color"],
                     "Focused Color",
                     "Your own, or the strongest color of the wallpaper",
                     Kind::WallpaperColor {
-                        default: "#598cf2ff",
+                        default: "#6b9bf5ff",
                     },
                 ),
                 field(
@@ -745,7 +755,7 @@ fn appearance() -> Vec<Group> {
                     "Second Focused Color",
                     "For an animated or glowing border. Not set, it is taken from the wallpaper when the focused color is",
                     Kind::Color {
-                        default: "#598cf2ff",
+                        default: "#6b9bf5ff",
                         optional: true,
                     },
                 ),
@@ -768,6 +778,24 @@ fn appearance() -> Vec<Group> {
         )
         .gated(),
         group(
+            "Bell",
+            vec![
+                flag(
+                    &["bell", "silent"],
+                    "No Sound",
+                    "A terminal or an app that rings stays quiet",
+                    false,
+                ),
+                flag(
+                    &["bell", "visual"],
+                    "Show a Notice",
+                    "Says which window rang",
+                    false,
+                ),
+                text(&["bell", "sound"], "Sound File, the Built-In One When Empty"),
+            ],
+        ),
+        group(
             "On-Screen Display",
             vec![
                 enable(&["osd"], "On-Screen Display", false),
@@ -783,6 +811,59 @@ fn appearance() -> Vec<Group> {
             ],
         )
         .gated(),
+    ]
+}
+
+/// The colours of one mode of `theme { }`.
+macro_rules! palette {
+    ($title:literal, $mode:literal, $($default:literal),+) => {
+        group(
+            $title,
+            [$($default),+]
+                .into_iter()
+                .zip([
+                    (&["theme", $mode, "accent"] as &[&str], "Accent", "The focused window and what is selected"),
+                    (&["theme", $mode, "on-accent"], "Text on the Accent", ""),
+                    (&["theme", $mode, "base"], "Window Background", ""),
+                    (&["theme", $mode, "surface"], "Cards, Lists and Notices", ""),
+                    (&["theme", $mode, "raised"], "Buttons", ""),
+                    (&["theme", $mode, "border"], "Border", ""),
+                    (&["theme", $mode, "text"], "Text", ""),
+                    (&["theme", $mode, "text-dim"], "Dimmed Text", ""),
+                    (&["theme", $mode, "success"], "Success", ""),
+                    (&["theme", $mode, "warning"], "Warning", ""),
+                    (&["theme", $mode, "error"], "Error", ""),
+                ])
+                .map(|(default, (path, title, subtitle))| {
+                    color(path, title, default).optional().hint(subtitle)
+                })
+                .collect(),
+        )
+    };
+}
+
+/// `theme { }`: jff, and the programs that ask it for its colours.
+fn theme() -> Vec<Group> {
+    vec![
+        group(
+            "Theme",
+            vec![choice(
+                &["theme", "mode"],
+                "Colors",
+                "",
+                &[("dark", "Dark"), ("light", "Light")],
+                "dark",
+            )],
+        )
+        .described("Used by jff's borders, tabs, notices and overview, and by the programs that belong to it, such as jfconnect. A color set for one of those on its own page wins"),
+        palette!(
+            "Dark Colors", "dark", "#6b9bf5ff", "#0b1020ff", "#14171fff", "#1c1c23ff", "#2a2b36ff",
+            "#4a4c5cff", "#f2f2f7ff", "#a3a3b2ff", "#73d98cff", "#fac24dff", "#f07070ff"
+        ),
+        palette!(
+            "Light Colors", "light", "#2857bdff", "#ffffffff", "#e9eaf0ff", "#fafafcff", "#e1e3ebff",
+            "#8a8d9eff", "#1c1c23ff", "#5a5b6bff", "#1a6b35ff", "#855700ff", "#b52828ff"
+        ),
     ]
 }
 
@@ -1128,7 +1209,7 @@ fn multitasking() -> Vec<Group> {
                 color(
                     &["overview", "selection-color"],
                     "Selection Color",
-                    "#598cf299",
+                    "#6b9bf599",
                 )
                 .hint("Not used by the glass style"),
                 int(
@@ -1433,6 +1514,12 @@ pub fn gaming_groups() -> Vec<Group> {
                     &["force-tearing"],
                     "Force Tearing",
                     "With Allow Tearing, every fullscreen window that covers a display tears, even if it never asked. Games under Wine don't ask",
+                    false,
+                ),
+                flag(
+                    &["late-render"],
+                    "Draw Just Before the Refresh",
+                    "Lowers input lag, by up to about 10 ms at 60 Hz. Not used with VRR or tearing, or on a display of a second graphics card",
                     false,
                 ),
                 flag(
@@ -1754,6 +1841,15 @@ fn system() -> Vec<Group> {
             ],
         ),
         group(
+            "Recovery",
+            vec![flag(
+                &["end-session-on-deadlock"],
+                "Restart jff When It Hangs",
+                "When the screen has stood still for about 15 seconds for good. Apps without Keep Running close, unsaved work too",
+                false,
+            )],
+        ),
+        group(
             "Graphics Card",
             vec![text(&["render-device"], "Device Path, Read at Startup")],
         )
@@ -2008,6 +2104,21 @@ pub fn rule_sections() -> Vec<RuleSection> {
     ];
     vec![
         RuleSection {
+            title: "Keep Running",
+            subtitle: "The app stays open when jff restarts or crashes",
+            open: false,
+            any: false,
+            fields: vec![
+                flag(
+                    &["keep-alive"],
+                    "Keep Running if jff Restarts",
+                    "Only for apps opened after this is on",
+                    false,
+                ),
+                field(&["match"], "Program", "", Kind::Text).prop("process"),
+            ],
+        },
+        RuleSection {
             title: "Which Windows",
             subtitle: "Every line has to fit. With none, the rule fits every window",
             open: true,
@@ -2031,6 +2142,13 @@ pub fn rule_sections() -> Vec<RuleSection> {
                 .prop("tag"),
                 field(
                     &["match"],
+                    "Program",
+                    "The name of the app's program",
+                    Kind::Text,
+                )
+                .prop("process"),
+                field(
+                    &["match"],
                     "Not This App",
                     "Every window but the ones of this app",
                     Kind::Text,
@@ -2050,6 +2168,13 @@ pub fn rule_sections() -> Vec<RuleSection> {
                     Kind::Text,
                 )
                 .prop("not-tag"),
+                field(
+                    &["match"],
+                    "Not This Program",
+                    "Every window but the ones of this program",
+                    Kind::Text,
+                )
+                .prop("not-process"),
                 field(
                     &["match"],
                     "Dialogs",
@@ -2459,6 +2584,7 @@ pub fn mouse_groups() -> Vec<Group> {
 
 /// The `tiling-containers` switch, and the `tabs { }` strip of a container shown as tabs.
 pub fn container_groups() -> Vec<Group> {
+    const TAB_STYLE: &[(&str, &str)] = &[("flat", "Flat"), ("glass", "Glass")];
     const TAB_POSITION: &[(&str, &str)] = &[
         ("left", "Left"),
         ("right", "Right"),
@@ -2489,6 +2615,13 @@ pub fn container_groups() -> Vec<Group> {
     group(
         "Tabs",
         vec![
+            choice(
+                &["tabs", "style"],
+                "Style",
+                "Flat is one strip. Glass gives each tab a card of its own",
+                TAB_STYLE,
+                "flat",
+            ),
             choice(
                 &["tabs", "position"],
                 "Position",
@@ -2532,17 +2665,29 @@ pub fn container_groups() -> Vec<Group> {
                 6,
             )
             .optional(),
-            color(&["tabs", "background"], "Strip", "#16161ecc").optional(),
-            color(&["tabs", "active"], "Tab of the Focused Window", "#3b4261ff").optional(),
-            color(&["tabs", "inactive"], "Other Tabs", "#ffffff0d").optional(),
-            color(&["tabs", "text"], "Title on the Focused Tab", "#e6e6f0ff").optional(),
-            color(&["tabs", "inactive-text"], "Title on the Others", "#9aa0b8ff").optional(),
+            color(&["tabs", "background"], "Strip", "#14171fcc").optional(),
+            color(&["tabs", "active"], "Tab of the Focused Window", "#38486dff").optional(),
+            color(&["tabs", "inactive"], "Other Tabs", "#f2f2f70d").optional(),
+            color(&["tabs", "text"], "Title on the Focused Tab", "#f2f2f7ff").optional(),
+            color(&["tabs", "inactive-text"], "Title on the Others", "#a3a3b2ff").optional(),
             color(&["tabs", "urgent"], "Tab Asking for Attention", "#ff6b35ff").optional(),
         ],
     )
     .described(
-        "A container shown as tabs: one window fills it and a strip lists them all. Snap a window to the bottom edge, or use the Container Tabs shortcut, to turn it on or off. Needs Tiling Containers",
-    )]
+        "A container shown as tabs: one window fills it and a strip lists them all. Snap a window to the bottom edge, or use the Container Tabs shortcut, to turn it on or off. Needs Tiling Containers. The colors are those of the flat style",
+    ),
+    group(
+        "Glass Tabs",
+        vec![
+            color(&["tabs", "glass", "active"], "Card of the Focused Window", "#858cad80").optional(),
+            color(&["tabs", "glass", "inactive"], "Other Cards", "#12121c8c").optional(),
+            color(&["tabs", "glass", "active-rim"], "Line Around the Focused Card", "#ffffff9e").optional(),
+            color(&["tabs", "glass", "rim"], "Line Around the Others", "#ffffff24").optional(),
+            color(&["tabs", "glass", "text"], "Title on the Focused Card", "#ffffffff").optional(),
+            color(&["tabs", "glass", "inactive-text"], "Title on the Others", "#e8ebf5ff").optional(),
+        ],
+    )
+    .described("The colors of the glass style")]
 }
 
 /// Rows for one `container-rule { }`, relative to that node.
@@ -2671,6 +2816,7 @@ mod tests {
         }
         let mut all: Vec<&str> = [
             appearance(),
+            theme(),
             effects(),
             multitasking(),
             keyboard(),

@@ -20,6 +20,30 @@ pub struct Window {
     pub output: Option<String>,
     pub workspace: Option<i64>,
     pub tag: Option<String>,
+    pub pid: Option<i64>,
+}
+
+impl Window {
+    /// The name of its program, as `ps` and `match process` know it. `xwayland-satellite` for
+    /// every X11 window.
+    pub fn process(&self) -> Option<String> {
+        process_name(self.pid?)
+    }
+}
+
+/// The same name jff compares with.
+fn process_name(pid: i64) -> Option<String> {
+    let name = std::fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
+    let name = name.trim_end_matches('\n');
+    // the kernel cuts it at 15 bytes, the executable may have the rest
+    if name.len() == 15 {
+        let exe = std::fs::read_link(format!("/proc/{pid}/exe")).ok();
+        let exe = exe.as_ref().and_then(|path| path.file_name()?.to_str());
+        if let Some(full) = exe.filter(|exe| exe.starts_with(name)) {
+            return Some(full.to_owned());
+        }
+    }
+    Some(name.to_owned()).filter(|name| !name.is_empty())
 }
 
 /// A monitor as `outputs` describes it.
@@ -85,7 +109,9 @@ pub fn request(line: &str) -> Result<Json, String> {
         .write_all(format!("{line}\n").as_bytes())
         .map_err(|e| e.to_string())?;
     let mut reply = String::new();
-    stream.read_to_string(&mut reply).map_err(|e| e.to_string())?;
+    stream
+        .read_to_string(&mut reply)
+        .map_err(|e| e.to_string())?;
     let json = Json::parse(reply.trim())?;
     if json.get("ok").and_then(Json::as_bool) == Some(true) {
         Ok(json)
@@ -119,6 +145,7 @@ pub fn parse_windows(json: &Json) -> Vec<Window> {
             output: text(w, "output"),
             workspace: w.get("workspace").and_then(Json::as_i64),
             tag: text(w, "tag"),
+            pid: w.get("pid").and_then(Json::as_i64),
         })
         .collect()
 }
@@ -215,7 +242,9 @@ mod tests {
         assert_eq!(parsed.len(), 3);
         assert_eq!(parsed[1].tag.as_deref(), Some("t"));
         assert_eq!(app_ids(&parsed), vec![("foot".to_string(), 2)]);
-        let outputs = Json::parse(r#"{"ok":true,"outputs":[{"name":"DP-1","width":1920,"height":1080}]}"#).unwrap();
+        let outputs =
+            Json::parse(r#"{"ok":true,"outputs":[{"name":"DP-1","width":1920,"height":1080}]}"#)
+                .unwrap();
         assert_eq!(parse_outputs(&outputs)[0].name, "DP-1");
     }
 

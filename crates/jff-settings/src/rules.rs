@@ -19,6 +19,9 @@ use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+/// The program every X11 window belongs to.
+const X11_PROGRAM: &str = "xwayland-satellite";
+
 /// One thing a picker offers: what gets written, and how it is shown.
 #[derive(Clone)]
 pub(crate) struct Suggestion {
@@ -171,6 +174,24 @@ fn app_suggestions() -> Vec<Suggestion> {
     out
 }
 
+/// The programs of the open windows, and the one all X11 apps go through.
+fn process_suggestions() -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = Vec::new();
+    for window in ipc::windows() {
+        if let Some(name) = window.process().filter(|name| name != X11_PROGRAM) {
+            if !out.iter().any(|s| s.value == name) {
+                out.push(suggestion(&name, &name, &window.app_id));
+            }
+        }
+    }
+    out.push(suggestion(
+        X11_PROGRAM,
+        "All X11 Apps",
+        "Steam and its games among them",
+    ));
+    out
+}
+
 /// Titles of the open windows, only the ones of `app_id` when there is one.
 fn title_suggestions(app_id: Option<String>) -> Vec<Suggestion> {
     let mut out: Vec<Suggestion> = Vec::new();
@@ -265,6 +286,7 @@ fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) 
     let row = text_entry(title, path.clone(), Some(key), ctx);
     let source: Rc<dyn Fn() -> Vec<Suggestion>> = match base {
         "app-id" => Rc::new(app_suggestions),
+        "process" => Rc::new(process_suggestions),
         "title" => {
             let ctx = ctx.clone();
             Rc::new(move || {
@@ -289,6 +311,10 @@ fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) 
             "Pick a Window Title",
             "No open window to take a title from. Open the app first, or type it",
         ),
+        "process" => (
+            "Pick a Program",
+            "No open windows to pick from. Open the app first, or type the name of its program",
+        ),
         _ => (
             "Pick a Tag",
             "No tags yet. Type one, or give a window a tag with a rule",
@@ -306,16 +332,18 @@ fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) 
     row
 }
 
-/// The app, title and tag rows of a rule, and the same turned around. Container rules use them
+/// The app, title, tag and program rows of a rule, and the same turned around. Container rules use them
 /// too.
 pub(crate) fn match_rows(ctx: &Ctx, node: &str) -> Vec<gtk::Widget> {
     vec![
         match_entry(ctx, node, "app-id", "App").upcast(),
         match_entry(ctx, node, "title", "Title Contains").upcast(),
         match_entry(ctx, node, "tag", "Tag").upcast(),
+        match_entry(ctx, node, "process", "Program").upcast(),
         match_entry(ctx, node, "not-app-id", "Not This App").upcast(),
         match_entry(ctx, node, "not-title", "Title Doesn't Contain").upcast(),
         match_entry(ctx, node, "not-tag", "Doesn't Have Tag").upcast(),
+        match_entry(ctx, node, "not-process", "Not This Program").upcast(),
     ]
 }
 
@@ -328,6 +356,8 @@ fn match_key(key: &str) -> Option<&'static str> {
         "not-app-id" => "not-app-id",
         "not-title" => "not-title",
         "not-tag" => "not-tag",
+        "process" => "process",
+        "not-process" => "not-process",
         _ => return None,
     })
 }
@@ -335,13 +365,15 @@ fn match_key(key: &str) -> Option<&'static str> {
 // the `any { }` of a rule
 
 /// The lines an alternative of `any { }` is edited with, and what each is called.
-const ALTERNATIVE_ROWS: [(&str, &str); 6] = [
+const ALTERNATIVE_ROWS: [(&str, &str); 8] = [
     ("app-id", "App"),
     ("title", "Title Contains"),
     ("tag", "Tag"),
+    ("process", "Program"),
     ("not-app-id", "Not This App"),
     ("not-title", "Title Doesn't Contain"),
     ("not-tag", "Doesn't Have Tag"),
+    ("not-process", "Not This Program"),
 ];
 
 /// What the `any { }` of one rule shows: a folded row for each alternative, with the lines
@@ -398,6 +430,16 @@ fn match_phrases(cfg: &JffConfig, path: &[&str]) -> Vec<String> {
     }
     if let Some(tag) = text("not-tag") {
         out.push(format!("not tagged {tag}"));
+    }
+    if let Some(name) = text("process") {
+        out.push(if name == X11_PROGRAM {
+            "X11 apps".to_owned()
+        } else {
+            format!("program {name}")
+        });
+    }
+    if let Some(name) = text("not-process") {
+        out.push(format!("not program {name}"));
     }
     match cfg.get_prop(path, "dialog") {
         Some(Arg::Bool(true)) => out.push("dialogs".to_owned()),
@@ -803,6 +845,7 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
         ("always-on-top", "always on top"),
         ("sticky", "on every workspace"),
         ("live-suggest", "live spell suggestions"),
+        ("keep-alive", "keeps running if jff restarts"),
     ] {
         if pretty_flag(cfg, node, key) {
             does.push(text.to_owned());
@@ -859,8 +902,209 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     (title, subtitle)
 }
 
+// `keep-alive`: jff decides it when the app connects, before there is a window to look at, so its
+// rule can only go by the program
+
+/// What a `match` line asks of the window.
+const WINDOW_KEYS: [&str; 8] = [
+    "app-id",
+    "title",
+    "tag",
+    "not-app-id",
+    "not-title",
+    "not-tag",
+    "dialog",
+    "restored",
+];
+
+/// The `match` lines of a rule: its first own one, and the ones in its `any { }`.
+fn match_lines(cfg: &JffConfig, node: &str) -> Vec<Vec<String>> {
+    let mut lines = vec![vec![node.to_owned(), "match".to_owned()]];
+    lines.extend((0..alternative_count(cfg, node)).map(|i| alternative_path(node, i)));
+    lines
+}
+
+fn asks_for_window(cfg: &JffConfig, node: &str, keys: &[&str]) -> bool {
+    match_lines(cfg, node).iter().any(|line| {
+        keys.iter()
+            .any(|key| cfg.get_prop(&refs(line), key).is_some())
+    })
+}
+
+/// What the lines of a rule say for `key`.
+fn asked(cfg: &JffConfig, node: &str, key: &str) -> Vec<String> {
+    match_lines(cfg, node)
+        .iter()
+        .filter_map(|line| cfg.get_prop(&refs(line), key))
+        .filter_map(|value| value.as_str().map(str::to_owned))
+        .filter(|value| !value.is_empty())
+        .collect()
+}
+
+fn by_program_only(cfg: &JffConfig, node: &str) -> bool {
+    asks_for_window(cfg, node, &["process", "not-process"])
+        && !asks_for_window(cfg, node, &WINDOW_KEYS)
+}
+
+/// The app id and the program of each open window.
+type Running = Vec<(String, String)>;
+
+fn running() -> Running {
+    ipc::windows()
+        .into_iter()
+        .filter_map(|w| Some((w.app_id.clone(), w.process()?)))
+        .collect()
+}
+
+/// The programs of the apps a rule is for, or what is missing to know them.
+fn programs(cfg: &JffConfig, node: &str, running: &Running) -> Result<Vec<String>, String> {
+    let named = asked(cfg, node, "process");
+    if !named.is_empty() {
+        return Ok(named);
+    }
+    let mut out: Vec<String> = Vec::new();
+    for app in asked(cfg, node, "app-id") {
+        let Some((_, program)) = running.iter().find(|(id, _)| *id == app) else {
+            return Err(format!(
+                "Open {app} first, so its program can be found, or type it under Program"
+            ));
+        };
+        if !out.contains(program) {
+            out.push(program.clone());
+        }
+    }
+    if out.is_empty() {
+        return Err("Pick the Program to keep running first".to_owned());
+    }
+    Ok(out)
+}
+
+/// Whether other rules keep all of `programs`.
+fn kept_elsewhere(cfg: &JffConfig, node: &str, programs: &[String]) -> bool {
+    let kept: Vec<String> = (0..cfg.count(&[], "window-rule"))
+        .map(|i| format!("window-rule#{i}"))
+        .filter(|other| other != node && pretty_flag(cfg, other, "keep-alive"))
+        .flat_map(|other| asked(cfg, &other, "process"))
+        .collect();
+    programs.iter().all(|program| kept.contains(program))
+}
+
+fn program_names(programs: &[String]) -> String {
+    let names: Vec<&str> = programs
+        .iter()
+        .map(|p| if p == X11_PROGRAM { "all X11 apps" } else { p })
+        .collect();
+    names.join(", ")
+}
+
+fn write_programs(cfg: &mut JffConfig, node: &str, programs: &[String]) {
+    for (i, program) in programs.iter().enumerate() {
+        let line = if programs.len() == 1 {
+            vec![node.to_owned(), "match".to_owned()]
+        } else {
+            alternative_path(node, i)
+        };
+        cfg.set_prop(&refs(&line), "process", Arg::Str(program.clone()));
+    }
+    cfg.set_flag(&[node, "keep-alive"], true);
+}
+
+/// Turns `keep-alive` on for the apps of `node`: in the rule itself when it goes by the program
+/// or does nothing else yet, in a new one otherwise. Gives back the rule, and what to say.
+fn keep_running(
+    cfg: &mut JffConfig,
+    node: &str,
+    running: &Running,
+) -> Result<(String, Option<String>), String> {
+    let single = cfg.count(&[node], "match") <= 1;
+    if single && by_program_only(cfg, node) {
+        cfg.set_flag(&[node, "keep-alive"], true);
+        return Ok((node.to_owned(), None));
+    }
+    let programs = programs(cfg, node, running)?;
+    let names = program_names(&programs);
+    let does_more = cfg
+        .child_names(&[node])
+        .iter()
+        .any(|name| !["match", "any", "keep-alive"].contains(&name.as_str()));
+    let only_app = !asks_for_window(cfg, node, &WINDOW_KEYS[1..])
+        && !asks_for_window(cfg, node, &["not-process"]);
+    if single && only_app && !does_more {
+        cfg.remove(&[node, "match"]);
+        cfg.remove(&[node, "any"]);
+        write_programs(cfg, node, &programs);
+        return Ok((
+            node.to_owned(),
+            Some(format!("This rule now keeps {names}")),
+        ));
+    }
+    let new = format!("window-rule#{}", cfg.add(&[], "window-rule", &[]));
+    write_programs(cfg, &new, &programs);
+    Ok((new, Some(format!("Added a rule that keeps {names}"))))
+}
+
+/// The switch for it. `show` rebuilds the list with that rule open.
+fn keep_row(
+    ctx: &Ctx,
+    node: &str,
+    title: &str,
+    running: &Running,
+    show: Rc<dyn Fn(&str)>,
+) -> gtk::Widget {
+    let row = adw::SwitchRow::new();
+    row.set_use_markup(false);
+    row.set_title(title);
+    let on = pretty_flag(&ctx.cfg.borrow(), node, "keep-alive");
+    row.set_active(on);
+    let found = programs(&ctx.cfg.borrow(), node, running).unwrap_or_default();
+    if !on && !found.is_empty() && kept_elsewhere(&ctx.cfg.borrow(), node, &found) {
+        row.set_active(true);
+        row.set_sensitive(false);
+        row.set_subtitle(&format!("Another rule keeps {}", program_names(&found)));
+        return row.upcast();
+    }
+    row.set_subtitle(if found.iter().any(|p| p == X11_PROGRAM) {
+        "X11 apps, Steam among them, are kept all together, from your next login on"
+    } else {
+        "Only for apps opened after this is on"
+    });
+    let (ctx, node) = (ctx.clone(), node.to_owned());
+    row.connect_active_notify(move |row| {
+        if !row.is_active() {
+            if ctx.cfg.borrow().has(&[node.as_str(), "keep-alive"]) {
+                ctx.cfg.borrow_mut().remove(&[node.as_str(), "keep-alive"]);
+                (ctx.changed)();
+            }
+            return;
+        }
+        let done = keep_running(&mut ctx.cfg.borrow_mut(), &node, &self::running());
+        match done {
+            Ok((rule, said)) => {
+                (ctx.changed)();
+                if let Some(said) = said {
+                    (ctx.toast)(said);
+                    show(&rule);
+                }
+            }
+            Err(missing) => {
+                row.set_active(false);
+                (ctx.toast)(missing);
+            }
+        }
+    });
+    row.upcast()
+}
+
 /// What jff refuses in this combination, the same checks it makes when it loads the file.
 fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
+    if pretty_flag(cfg, node, "keep-alive") && !by_program_only(cfg, node) {
+        return Some(if asks_for_window(cfg, node, &WINDOW_KEYS) {
+            "Keep Running goes by the Program, it can't have anything else under Which Windows"
+                .to_owned()
+        } else {
+            "Pick the Program to keep running".to_owned()
+        });
+    }
     let floating = pretty_flag(cfg, node, "floating");
     let maximized = cfg.has(&[node, "open-maximized"]) && cfg.flag(&[node, "open-maximized"], true);
     let container = cfg
@@ -973,14 +1217,14 @@ pub fn rules_group(base: &Ctx) -> adw::PreferencesGroup {
         },
     );
     list.group.set_header_suffix(Some(&add_button));
-    fill_rules(&list, &ctx, &live);
+    fill_rules(&list, &ctx, &live, None);
     list.group
 }
 
 fn add_rule(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, app_id: &str) {
     let index = ctx.cfg.borrow_mut().add(&[], "window-rule", &[]);
+    let node = format!("window-rule#{index}");
     if !app_id.is_empty() {
-        let node = format!("window-rule#{index}");
         ctx.cfg.borrow_mut().set_prop(
             &[node.as_str(), "match"],
             "app-id",
@@ -989,10 +1233,35 @@ fn add_rule(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, app_id:
     }
     (ctx.changed)();
     let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
-    later(move || fill_rules(&list, &ctx, &live));
+    later(move || fill_rules(&list, &ctx, &live, Some(&node)));
 }
 
-fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
+/// Puts `row` at the top of the page it is on, following along while it unfolds.
+fn scroll_to(row: &adw::ExpanderRow) {
+    let row = row.downgrade();
+    let left = Cell::new(12);
+    gtk::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+        let place = row.upgrade().and_then(|row| {
+            let page = row
+                .ancestor(gtk::ScrolledWindow::static_type())
+                .and_downcast::<gtk::ScrolledWindow>()?;
+            let at = row.compute_point(&page, &gtk::graphene::Point::new(0.0, 0.0))?;
+            Some((page.vadjustment(), f64::from(at.y()) - 12.0))
+        });
+        if let Some((bar, off)) = place {
+            bar.set_value(bar.value() + off);
+        }
+        left.set(left.get() - 1);
+        if left.get() == 0 {
+            gtk::glib::ControlFlow::Break
+        } else {
+            gtk::glib::ControlFlow::Continue
+        }
+    });
+}
+
+/// `open` is the rule that starts unfolded and is scrolled to.
+fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, open: Option<&str>) {
     list.clear();
     live.borrow_mut().clear();
     let count = ctx.cfg.borrow().count(&[], "window-rule");
@@ -1014,6 +1283,15 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
         list.push(&status);
         return;
     }
+    let running = running();
+    let show: Rc<dyn Fn(&str)> = {
+        let (list, ctx, live) = (list.clone(), ctx.clone(), live.clone());
+        Rc::new(move |node: &str| {
+            let (list, ctx, live, node) =
+                (list.clone(), ctx.clone(), live.clone(), node.to_owned());
+            later(move || fill_rules(&list, &ctx, &live, Some(&node)));
+        })
+    };
     for i in 0..count {
         let node = format!("window-rule#{i}");
         let expander = adw::ExpanderRow::new();
@@ -1029,14 +1307,34 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
         expander.add_row(&conflict_row);
 
         let root = vec![node.clone()];
+        let mut program: Option<gtk::Widget> = None;
         for section in pages::rule_sections() {
             let part = adw::ExpanderRow::new();
             part.set_use_markup(false);
             part.set_title(section.title);
             part.set_subtitle(section.subtitle);
-            part.set_expanded(section.open);
+            let keeps = section.fields.iter().any(|f| f.path == ["keep-alive"])
+                && pretty_flag(&ctx.cfg.borrow(), &node, "keep-alive");
+            part.set_expanded(section.open || keeps);
             for field in &section.fields {
-                part.add_row(&field_row(field, &root, ctx));
+                let row = if field.path == ["keep-alive"] {
+                    keep_row(ctx, &node, field.title, &running, show.clone())
+                } else {
+                    field_row(field, &root, ctx)
+                };
+                // Program is in two sections, both show the same text
+                if field.prop == Some("process") {
+                    match &program {
+                        Some(first) => {
+                            first
+                                .bind_property("text", &row, "text")
+                                .bidirectional()
+                                .build();
+                        }
+                        None => program = Some(row.clone()),
+                    }
+                }
+                part.add_row(&row);
             }
             if section.any {
                 part.add_row(&any_section(ctx, &node));
@@ -1057,7 +1355,7 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
             move || {
                 (ctx.changed)();
                 let (ctx, list, live) = (ctx.clone(), list.clone(), live.clone());
-                later(move || fill_rules(&list, &ctx, &live));
+                later(move || fill_rules(&list, &ctx, &live, None));
             }
         };
         {
@@ -1091,9 +1389,86 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>) {
         live.borrow_mut().push(RuleRow {
             expander: expander.clone(),
             conflict: conflict_row,
-            node,
+            node: node.clone(),
         });
         list.push(&expander);
+        if open == Some(node.as_str()) {
+            expander.set_expanded(true);
+            scroll_to(&expander);
+        }
     }
     refresh_rows(live, &ctx.cfg);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(name: &str, text: &str) -> JffConfig {
+        let file = format!("jff-settings-rule-{}-{name}.kdl", std::process::id());
+        let path = std::env::temp_dir().join(file);
+        std::fs::write(&path, text).unwrap();
+        let cfg = JffConfig::load_from(path.clone()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        cfg
+    }
+
+    fn rule(name: &str, body: &str) -> Option<String> {
+        let cfg = config(
+            name,
+            &format!("window-rule {{\n{body}\n    keep-alive\n}}\n"),
+        );
+        conflict(&cfg, "window-rule#0")
+    }
+
+    fn open_apps() -> Running {
+        vec![
+            ("steam".to_owned(), X11_PROGRAM.to_owned()),
+            ("kitty".to_owned(), "kitty".to_owned()),
+        ]
+    }
+
+    #[test]
+    fn keeping_a_picked_app_goes_by_its_program() {
+        let mut cfg = config("k1", "window-rule {\n    match app-id=\"steam\"\n}\n");
+        let (node, _) = keep_running(&mut cfg, "window-rule#0", &open_apps()).unwrap();
+        assert_eq!(node, "window-rule#0");
+        assert_eq!(asked(&cfg, &node, "process"), [X11_PROGRAM]);
+        assert!(pretty_flag(&cfg, &node, "keep-alive"));
+        assert_eq!(conflict(&cfg, &node), None);
+    }
+
+    #[test]
+    fn a_rule_that_does_more_stays_and_gets_one_beside_it() {
+        let text = "window-rule {\n    match app-id=\"kitty\"\n    csd-height 56\n}\n";
+        let mut cfg = config("k2", text);
+        let (node, _) = keep_running(&mut cfg, "window-rule#0", &open_apps()).unwrap();
+        assert_eq!(node, "window-rule#1");
+        assert_eq!(asked(&cfg, "window-rule#0", "app-id"), ["kitty"]);
+        assert!(!pretty_flag(&cfg, "window-rule#0", "keep-alive"));
+        assert_eq!(conflict(&cfg, &node), None);
+        assert!(kept_elsewhere(&cfg, "window-rule#0", &["kitty".to_owned()]));
+    }
+
+    #[test]
+    fn an_app_that_is_not_open_changes_nothing() {
+        let mut cfg = config("k3", "window-rule {\n    match app-id=\"mpv\"\n}\n");
+        assert!(keep_running(&mut cfg, "window-rule#0", &open_apps()).is_err());
+        assert!(!cfg.is_dirty());
+    }
+
+    #[test]
+    fn keep_alive_goes_with_a_program_only() {
+        assert_eq!(rule("0", "    match process=\"kitty\""), None);
+        assert_eq!(
+            rule(
+                "1",
+                "    any {\n        match process=\"foot\"\n        match process=\"kitty\"\n    }"
+            ),
+            None
+        );
+        assert!(rule("2", "").is_some());
+        assert!(rule("3", "    match app-id=\"kitty\"").is_some());
+        assert!(rule("4", "    match process=\"kitty\" title=\"x\"").is_some());
+    }
 }
