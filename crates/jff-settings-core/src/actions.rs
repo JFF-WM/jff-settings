@@ -55,6 +55,7 @@ pub const ACTIONS: &[(&str, ArgKind)] = &[
     ("screenshot-window", ArgKind::None),
     ("toggle-shortcuts-inhibit", ArgKind::None),
     ("toggle-stats", ArgKind::None),
+    ("toggle-damage-view", ArgKind::None),
     ("toggle-freeze", ArgKind::None),
     ("toggle-pointer-hold", ArgKind::None),
     ("brightness-up", ArgKind::Step),
