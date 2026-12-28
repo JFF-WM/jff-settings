@@ -5,13 +5,16 @@ mod layout;
 mod lists;
 mod pages;
 mod rules;
+#[cfg(test)]
+mod texts;
 mod widgets;
 
 use layout::View;
 
 use adw::prelude::*;
 use gtk4 as gtk;
-use jff_settings_core::JffConfig;
+use jff_settings_core::i18n::{self, tr};
+use jff_settings_core::{trf, JffConfig};
 use libadwaita as adw;
 use pages::Body;
 use std::cell::{Cell, RefCell};
@@ -143,6 +146,7 @@ fn load_css() {
 }
 
 fn main() -> gtk::glib::ExitCode {
+    i18n::init();
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| load_css());
     app.connect_activate(build_ui);
@@ -171,25 +175,22 @@ fn offer_split(
 ) {
     if !cfg.borrow().can_split() {
         toast(
-            "The config is already split into several files, or there is nothing in it yet"
+            tr("The config is already split into several files, or there is nothing in it yet")
                 .to_owned(),
         );
         return;
     }
     let dialog = adw::MessageDialog::new(
         Some(window),
-        Some("Split the Configuration Into Several Files?"),
+        Some(tr("Split the Configuration Into Several Files?")),
         Some(
-            "Every kind of setting gets a file of its own in the cfg folder next to config.kdl: \
-             rules.kdl, keybinds.kdl, display.kdl and so on. config.kdl then only says include for \
-             each of them. jff behaves the same, and jff-settings writes each new setting to the \
-             file made for it.\n\nA copy of your current file is kept as config.kdl.pre-split.bak.",
+            tr("Every kind of setting gets a file of its own in the cfg folder next to config.kdl: rules.kdl, keybinds.kdl, display.kdl and so on. config.kdl then only says include for each of them. jff behaves the same, and jff-settings writes each new setting to the file made for it.\n\nA copy of your current file is kept as config.kdl.pre-split.bak."),
         ),
     );
     dialog.add_responses(&[
-        ("later", "Not Now"),
-        ("never", "Keep One File"),
-        ("split", "Split Into Files"),
+        ("later", tr("Not Now")),
+        ("never", tr("Keep One File")),
+        ("split", tr("Split Into Files")),
     ]);
     dialog.set_response_appearance("split", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("split"));
@@ -200,12 +201,15 @@ fn offer_split(
             match result {
                 Ok(files) => {
                     banner.set_revealed(false);
-                    toast(format!(
-                        "Split into {} files in the cfg folder",
-                        files.len()
+                    toast(trf!(
+                        "Split into {count} files in the cfg folder",
+                        count = files.len()
                     ));
                 }
-                Err(e) => show_error(&banner, &format!("Couldn't split the config: {e}")),
+                Err(e) => show_error(
+                    &banner,
+                    &trf!("Couldn't split the config: {error}", error = e),
+                ),
             }
         }
         "never" => cfg.borrow().decline_split(),
@@ -217,7 +221,7 @@ fn offer_split(
 fn build_ui(app: &adw::Application) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title(TITLE)
+        .title(tr(TITLE))
         .default_width(1280)
         .default_height(800)
         .width_request(360)
@@ -230,7 +234,7 @@ fn build_ui(app: &adw::Application) {
             // better to stop here than edit a file we couldn't read
             let status = adw::StatusPage::builder()
                 .icon_name("dialog-warning-symbolic")
-                .title("Can't Read the jff Config")
+                .title(tr("Can't Read the jff Config"))
                 .description(gtk::glib::markup_escape_text(&e.to_string()).as_str())
                 .build();
             let view = adw::ToolbarView::new();
@@ -244,12 +248,12 @@ fn build_ui(app: &adw::Application) {
 
     let banner = adw::Banner::new("");
     banner.set_use_markup(false);
-    banner.set_button_label(Some("Dismiss"));
+    banner.set_button_label(Some(tr("Dismiss")));
     banner.connect_button_clicked(|b| b.set_revealed(false));
     if cfg.is_new() {
-        banner.set_title(&format!(
-            "No config yet. The first change creates {}",
-            cfg.path().display()
+        banner.set_title(&trf!(
+            "No config yet. The first change creates {file}",
+            file = cfg.path().display()
         ));
         banner.set_revealed(true);
     }
@@ -261,10 +265,10 @@ fn build_ui(app: &adw::Application) {
     let applied = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     applied.add_css_class("applied");
     applied.append(&gtk::Image::from_icon_name("emblem-ok-symbolic"));
-    applied.append(&gtk::Label::new(Some("Saved and applied")));
+    applied.append(&gtk::Label::new(Some(tr("Saved and applied"))));
     applied.set_visible(false);
-    let undo = gtk::Button::with_label("Undo");
-    undo.set_tooltip_text(Some("Take Back the Last Change (Ctrl+Z)"));
+    let undo = gtk::Button::with_label(tr("Undo"));
+    undo.set_tooltip_text(Some(tr("Take Back the Last Change (Ctrl+Z)")));
     undo.set_sensitive(false);
 
     // saves go out half a second after the last edit, so typing in a field doesn't write
@@ -287,7 +291,7 @@ fn build_ui(app: &adw::Application) {
                     // a banner stays until the next good save: a toast is gone before it is read
                     show_error(
                         &banner,
-                        &format!("Not applied, jff refused the config: {e}"),
+                        &trf!("Not applied, jff refused the config: {error}", error = e),
                     );
                 }
             }
@@ -404,7 +408,7 @@ fn build_ui(app: &adw::Application) {
         row.append(&badge_box);
         row.append(
             &gtk::Label::builder()
-                .label(page.title)
+                .label(tr(page.title))
                 .xalign(0.0)
                 .hexpand(true)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -414,8 +418,8 @@ fn build_ui(app: &adw::Application) {
     }
     let no_results = adw::StatusPage::builder()
         .icon_name("system-search-symbolic")
-        .title("No Results Found")
-        .description("Try a different search")
+        .title(tr("No Results Found"))
+        .description(tr("Try a different search"))
         .build();
     no_results.add_css_class("compact");
     sidebar_list.set_placeholder(Some(&no_results));
@@ -424,7 +428,7 @@ fn build_ui(app: &adw::Application) {
         sidebar_list.set_header_func(move |row, _| {
             let title = pages.get(row.index() as usize).and_then(|p| heading(p.id));
             let label = title.map(|title| {
-                let label = gtk::Label::new(Some(title));
+                let label = gtk::Label::new(Some(tr(title)));
                 label.set_xalign(0.0);
                 label.add_css_class("nav-heading");
                 label.add_css_class("dim-label");
@@ -436,7 +440,7 @@ fn build_ui(app: &adw::Application) {
 
     let search_text: Rc<Vec<String>> = Rc::new(pages.iter().map(|p| p.search_text()).collect());
     let search_entry = gtk::SearchEntry::new();
-    search_entry.set_placeholder_text(Some("Search settings  Ctrl F"));
+    search_entry.set_placeholder_text(Some(tr("Search settings  Ctrl F")));
     search_entry.set_margin_start(10);
     search_entry.set_margin_end(10);
     search_entry.set_margin_bottom(6);
@@ -511,13 +515,16 @@ fn build_ui(app: &adw::Application) {
     }
 
     let menu = gtk::gio::Menu::new();
-    menu.append(Some("Open Config File"), Some("win.open-config"));
-    menu.append(Some("Split Config Into Files…"), Some("win.split-config"));
-    menu.append(Some("About jff Settings"), Some("win.about"));
-    menu.append(Some("Quit"), Some("app.quit"));
+    menu.append(Some(tr("Open Config File")), Some("win.open-config"));
+    menu.append(
+        Some(tr("Split Config Into Files…")),
+        Some("win.split-config"),
+    );
+    menu.append(Some(tr("About jff Settings")), Some("win.about"));
+    menu.append(Some(tr("Quit")), Some("app.quit"));
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
-        .tooltip_text("Main Menu")
+        .tooltip_text(tr("Main Menu"))
         .primary(true)
         .menu_model(&menu)
         .build();
@@ -531,7 +538,7 @@ fn build_ui(app: &adw::Application) {
     sidebar_view.add_top_bar(&sidebar_header);
     sidebar_view.add_top_bar(&search_entry);
     sidebar_view.set_content(Some(&sidebar_scroll));
-    let sidebar_page = adw::NavigationPage::new(&sidebar_view, "Settings");
+    let sidebar_page = adw::NavigationPage::new(&sidebar_view, tr("Settings"));
 
     // content
 
@@ -550,7 +557,7 @@ fn build_ui(app: &adw::Application) {
     content_header.pack_end(&applied);
     content_view.add_top_bar(&content_header);
     content_view.set_content(Some(&toasts));
-    let first_title = pages.first().map_or("", |p| p.title);
+    let first_title = pages.first().map_or("", |p| tr(p.title));
     let content_page = adw::NavigationPage::new(&content_view, first_title);
 
     split.set_sidebar(Some(&sidebar_page));
@@ -560,7 +567,7 @@ fn build_ui(app: &adw::Application) {
 
     {
         let entries: Vec<(&'static str, &'static str)> =
-            pages.iter().map(|p| (p.id, p.title)).collect();
+            pages.iter().map(|p| (p.id, tr(p.title))).collect();
         let stack = stack.clone();
         let content_page = content_page.clone();
         let show_tab = show_tab.clone();
@@ -634,9 +641,9 @@ fn build_ui(app: &adw::Application) {
             match result {
                 Ok(()) => {
                     fill();
-                    toast("Change undone".to_owned());
+                    toast(tr("Change undone").to_owned());
                 }
-                Err(e) => toast(format!("Couldn't undo: {e}")),
+                Err(e) => toast(trf!("Couldn't undo: {error}", error = e)),
             }
             undo.set_sensitive(cfg.borrow().can_undo());
             applied.set_visible(cfg.borrow().can_undo());
@@ -683,11 +690,11 @@ fn build_ui(app: &adw::Application) {
             };
             adw::AboutWindow::builder()
                 .transient_for(&window)
-                .application_name(TITLE)
+                .application_name(tr(TITLE))
                 .application_icon("preferences-system-symbolic")
-                .developer_name("The jff developers")
+                .developer_name(tr("The jff developers"))
                 .version(env!("CARGO_PKG_VERSION"))
-                .comments("Edit the settings of the jff compositor")
+                .comments(tr("Edit the settings of the jff compositor"))
                 .license_type(gtk::License::Gpl30)
                 .build()
                 .present();
@@ -711,7 +718,7 @@ fn build_ui(app: &adw::Application) {
                 move |result| {
                     if let Err(e) = result {
                         if !e.matches(gtk::DialogError::Dismissed) {
-                            toast(format!("Couldn't open the config file: {e}"));
+                            toast(trf!("Couldn't open the config file: {error}", error = e));
                         }
                     }
                 },

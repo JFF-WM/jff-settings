@@ -59,3 +59,10 @@ entry. Without `wlr-randr`, or for a display that isn't connected, the row is a 
 
 Add a `Field` to `crates/jff-settings/src/pages.rs`. Use only keys jff knows: an unknown key
 inside a known block is an error for jff.
+
+## Translations
+
+The window follows the language of the session (`LC_ALL`, `LC_MESSAGES`, `LANG`, `LANGUAGE`), or
+`/etc/locale.conf` when none is set. English is the default. Translations are in `po/` and built into
+the program. Wrap a new text in `tr("...")`, or `trf!("Delete {name}?", name = x)` when it has values;
+labels in `pages.rs` need nothing. `cargo test -p jff-settings` names every text without a translation.

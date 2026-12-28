@@ -1,0 +1,3061 @@
+# Portuguese (Brazil) translation of jff-settings.
+#
+# After changing a text in the code, `cargo test -p jff-settings` lists what is missing here.
+msgid ""
+msgstr ""
+"Project-Id-Version: jff-settings\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid " or "
+msgstr " ou "
+
+msgid "0 to 100. Needs a Render Resolution or Render Scale"
+msgstr "0 a 100. Precisa de Resolução de renderização ou Escala de renderização"
+
+msgid "1 window"
+msgstr "1 janela"
+
+msgid "A Wine program is shown only the display in use when it starts"
+msgstr "Um programa do Wine só vê o monitor em uso quando ele abre"
+
+msgid "A black box in calls, recordings and screenshot apps. You still see it, and jff's own screenshots have it"
+msgstr "Uma caixa preta em chamadas, gravações e apps de captura. Você continua vendo a janela, e as capturas do próprio jff a mostram"
+
+msgid "A container places the window, so it can't have a position or be centered"
+msgstr "Um contêiner posiciona a janela, então ela não pode ter posição nem ser centralizada"
+
+msgid "A container rule"
+msgstr "Uma regra de contêiner"
+
+msgid "A container shown as tabs: one window fills it and a strip lists them all. Snap a window to the bottom edge, or use the Container Tabs shortcut, to turn it on or off. Needs Tiling Containers. The colors are those of the flat style"
+msgstr "Um contêiner mostrado como abas: uma janela o preenche e uma faixa lista todas. Encaixe uma janela na borda inferior, ou use o atalho Contêiner em abas, para ligar ou desligar. Precisa de Contêineres lado a lado. As cores são as do estilo plano"
+
+msgid "A container template"
+msgstr "Um modelo de contêiner"
+
+msgid "A device here wins over the touchpad and mouse settings. jff logs the name of every pointer device at info level when it appears"
+msgstr "Um dispositivo daqui vale mais que os ajustes de touchpad e mouse. O jff registra no log, no nível info, o nome de cada dispositivo apontador que aparece"
+
+msgid "A key combination starts with a letter, like Alt+Return"
+msgstr "Uma combinação de teclas começa com uma letra, como Alt+Return"
+
+msgid "A key that does one thing when tapped and another while held, like Caps Lock as Escape and Ctrl. Another key pressed while one waits makes it a hold. Games get every key straight through"
+msgstr "Uma tecla que faz uma coisa ao tocar e outra ao segurar, como Caps Lock virar Escape e Ctrl. Outra tecla pressionada enquanto uma espera conta como segurar. Jogos recebem todas as teclas diretamente"
+
+msgid "A layer is a set of keys that become other keys while it is held"
+msgstr "Uma camada é um conjunto de teclas que viram outras teclas enquanto ela está segurada"
+
+msgid "A layer remaps keys while a key holds it, like I J K L as the arrows. A key holds a layer by name"
+msgstr "Uma camada troca as teclas enquanto uma tecla a segura, como I J K L virarem as setas. A tecla segura a camada pelo nome"
+
+msgid "A letter and its accents, at most nine. It replaces the built-in ones for that letter"
+msgstr "Uma letra e seus acentos, no máximo nove. Substitui os que já vêm para essa letra"
+
+msgid "A named group of apps. The Spawn Container shortcut starts them and their windows tile together in one container of that name. Pressing it again shows the container instead of starting the apps again"
+msgstr "Um grupo de apps com nome. O atalho Abrir contêiner inicia os apps e suas janelas ficam lado a lado em um contêiner com esse nome. Pressionar de novo mostra o contêiner em vez de abrir os apps outra vez"
+
+msgid "A path like /dev/dri/card1, the primary card when empty"
+msgstr "Um caminho como /dev/dri/card1. Vazio usa a placa principal"
+
+msgid "A path that ends with / is a folder"
+msgstr "Um caminho que termina com / é uma pasta"
+
+msgid "A position or centering makes the window float, Open Maximized asks for the opposite"
+msgstr "Posição ou centralização faz a janela flutuar, e Abrir maximizada pede o contrário"
+
+msgid "A radius for every panel, like 16, or a namespace and a radius, like JFShell-Bottom 16. The namespace wins"
+msgstr "Um raio para todos os painéis, como 16, ou um namespace e um raio, como JFShell-Bottom 16. O namespace vale mais"
+
+msgid "A remap takes two key names: the key and what it becomes"
+msgstr "Uma troca precisa de dois nomes de tecla: a tecla e no que ela se transforma"
+
+msgid "A rule decides where a window opens, how big it is, or how it behaves, for the windows it fits"
+msgstr "Uma regra decide onde uma janela abre, o tamanho dela ou como ela se comporta, para as janelas em que se encaixa"
+
+msgid "A rule puts matching windows into a named container, or applies a saved layout to it"
+msgstr "Uma regra põe as janelas correspondentes em um contêiner com nome, ou aplica a ele um layout salvo"
+
+msgid "A template app needs a program"
+msgstr "Um app do modelo precisa de um programa"
+
+msgid "A template starts several apps together in one container"
+msgstr "Um modelo abre vários apps juntos em um contêiner"
+
+msgid "A terminal or an app that rings stays quiet"
+msgstr "Um terminal ou app que toca a campainha fica em silêncio"
+
+msgid "A tiling container is one entry with all its windows in it"
+msgstr "Um contêiner lado a lado é um item só, com todas as suas janelas dentro"
+
+msgid "A toast says what the Freeze Window shortcut froze or thawed. Errors are always shown"
+msgstr "Um aviso diz o que o atalho Congelar janela congelou ou descongelou. Erros sempre aparecem"
+
+msgid "A window gets the first rule that fits it"
+msgstr "Uma janela recebe a primeira regra em que se encaixa"
+
+msgid "A window whose title does not have this text in it"
+msgstr "Uma janela cujo título não tem este texto"
+
+msgid "A window whose title has this text in it"
+msgstr "Uma janela cujo título tem este texto"
+
+msgid "A window without this tag"
+msgstr "Uma janela sem esta etiqueta"
+
+msgid "About jff Settings"
+msgstr "Sobre as Configurações do jff"
+
+msgid "Acceleration"
+msgstr "Aceleração"
+
+msgid "Accent"
+msgstr "Destaque"
+
+msgid "Accents"
+msgstr "Acentos"
+
+msgid "Accents on Press and Hold"
+msgstr "Acentos ao segurar a tecla"
+
+msgid "Action"
+msgstr "Ação"
+
+msgid "Adaptive"
+msgstr "Adaptativa"
+
+msgid "Add Rule"
+msgstr "Adicionar regra"
+
+msgid "Add a Command Line"
+msgstr "Adicionar uma linha de comando"
+
+msgid "Add a Connected Display"
+msgstr "Adicionar um monitor conectado"
+
+msgid "Add a Device"
+msgstr "Adicionar um dispositivo"
+
+msgid "Add a Display"
+msgstr "Adicionar um monitor"
+
+msgid "Add a Display Name"
+msgstr "Adicionar o nome de um monitor"
+
+msgid "Add a Key"
+msgstr "Adicionar uma tecla"
+
+msgid "Add a Layer"
+msgstr "Adicionar uma camada"
+
+msgid "Add a Layout"
+msgstr "Adicionar um layout"
+
+msgid "Add a Letter, like e è é ê"
+msgstr "Adicionar uma letra, como e è é ê"
+
+msgid "Add a Panel"
+msgstr "Adicionar um painel"
+
+msgid "Add a Panel Namespace"
+msgstr "Adicionar o namespace de um painel"
+
+msgid "Add a Program and Its Arguments"
+msgstr "Adicionar um programa e seus argumentos"
+
+msgid "Add a Radius"
+msgstr "Adicionar um raio"
+
+msgid "Add a Remap, like i up"
+msgstr "Adicionar uma troca, como i up"
+
+msgid "Add a Rule"
+msgstr "Adicionar uma regra"
+
+msgid "Add a Shortcut"
+msgstr "Adicionar um atalho"
+
+msgid "Add a Template"
+msgstr "Adicionar um modelo"
+
+msgid "Add a Touchscreen"
+msgstr "Adicionar uma tela sensível ao toque"
+
+msgid "Add a device by its libinput name to give it settings of its own"
+msgstr "Adicione um dispositivo pelo nome no libinput para dar a ele ajustes próprios"
+
+msgid "Add a key combination below to bind it to an action"
+msgstr "Adicione abaixo uma combinação de teclas para ligá-la a uma ação"
+
+msgid "Add a key to make it do two things"
+msgstr "Adicione uma tecla para que ela faça duas coisas"
+
+msgid "Add an Alternative"
+msgstr "Adicionar uma alternativa"
+
+msgid "Add an App ID"
+msgstr "Adicionar um ID de app"
+
+msgid "Add an Open Panel"
+msgstr "Adicionar um painel aberto"
+
+msgid "Add by Name"
+msgstr "Adicionar pelo nome"
+
+msgid "Add one to make a touchscreen cover a display of your choice"
+msgstr "Adicione um para que a tela sensível ao toque cubra o monitor que você escolher"
+
+msgid "Added a rule that keeps {names}"
+msgstr "Adicionada uma regra que mantém {names}"
+
+msgid "Add…"
+msgstr "Adicionar…"
+
+msgid "Advanced"
+msgstr "Avançado"
+
+msgid "All X11 Apps"
+msgstr "Todos os apps X11"
+
+msgid "Allow Tearing"
+msgstr "Permitir tearing"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "Always on Top"
+msgstr "Sempre no topo"
+
+msgid "Animation"
+msgstr "Animação"
+
+msgid "Animation Duration"
+msgstr "Duração da animação"
+
+msgid "Animation Period"
+msgstr "Período da animação"
+
+msgid "Another rule keeps {names}"
+msgstr "Outra regra mantém {names}"
+
+msgid "Any Window"
+msgstr "Qualquer janela"
+
+msgid "Any Workspace"
+msgstr "Qualquer área de trabalho"
+
+msgid "App"
+msgstr "App"
+
+msgid "App ID"
+msgstr "ID do app"
+
+msgid "App ID of Its Window, if Not the Program's Name"
+msgstr "ID do app da janela, se não for o nome do programa"
+
+msgid "App Rules"
+msgstr "Regras de apps"
+
+msgid "Appearance"
+msgstr "Aparência"
+
+msgid "Appearance and Behavior"
+msgstr "Aparência e comportamento"
+
+msgid "Application Hotkeys"
+msgstr "Atalhos dos aplicativos"
+
+msgid "Applies to every other pointer device: mice, trackballs and pointing sticks"
+msgstr "Vale para todos os outros dispositivos apontadores: mouses, trackballs e pinos"
+
+msgid "Applies to every touchpad. A row on Device Default keeps what the touchpad does on its own"
+msgstr "Vale para todos os touchpads. Uma linha em Do dispositivo mantém o que o touchpad já faz"
+
+msgid "Apps Never Blurred"
+msgstr "Apps nunca desfocados"
+
+msgid "Apps that share a cgroup with other things, like games started by Steam, can't be frozen cleanly. Off makes the shortcut refuse and say why"
+msgstr "Apps que dividem um cgroup com outras coisas, como jogos abertos pela Steam, não podem ser congelados sem efeitos colaterais. Desligado, o atalho se recusa e diz o motivo"
+
+msgid "Arguments"
+msgstr "Argumentos"
+
+msgid "Around SDR white. Above 1 darks go down and highlights go up"
+msgstr "Em torno do branco SDR. Acima de 1, os escuros descem e os realces sobem"
+
+msgid "As Tabs"
+msgstr "Em abas"
+
+msgid "Ask windows not to draw their own title bar"
+msgstr "Pede que as janelas não desenhem a própria barra de título"
+
+msgid "Asks for suggestions by itself when typing pauses. Needs Spell Suggestions on the Keyboard page"
+msgstr "Pede sugestões sozinho quando você para de digitar. Precisa de Sugestões ortográficas na página Teclado"
+
+msgid "Aspect Ratio"
+msgstr "Proporção"
+
+msgid "Aspect Ratio, Scaling Filter and Sharpness need a Render Resolution or Render Scale"
+msgstr "Proporção, Filtro de escala e Nitidez precisam de Resolução de renderização ou Escala de renderização"
+
+msgid "Aurora"
+msgstr "Aurora"
+
+msgid "Automatic"
+msgstr "Automático"
+
+msgid "Automatic joins the container that has the keyboard. Tiled and Tabs start or join the container of the workspace. Plain Windows never join one. Tiled and Tabs need Tiling Containers"
+msgstr "Automático entra no contêiner que está com o teclado. Lado a lado e Abas criam ou usam o contêiner da área de trabalho. Janelas comuns nunca entram em um. Lado a lado e Abas precisam de Contêineres lado a lado"
+
+msgid "Automatic picks Command or LanguageTool when one is set, a word list otherwise"
+msgstr "Automático usa Comando ou LanguageTool quando um deles está definido, senão uma lista de palavras"
+
+msgid "Automatic picks the display's preferred mode"
+msgstr "Automático usa o modo preferido do monitor"
+
+msgid "BT.2390"
+msgstr "BT.2390"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "Back when the pointer moves"
+msgstr "Volta quando o ponteiro se move"
+
+msgid "Backdrop Color"
+msgstr "Cor do fundo"
+
+msgid "Background"
+msgstr "Fundo"
+
+msgid "Band"
+msgstr "Faixa"
+
+msgid "Band Dimming"
+msgstr "Escurecimento da faixa"
+
+msgid "Band Height"
+msgstr "Altura da faixa"
+
+msgid "Band Style"
+msgstr "Estilo da faixa"
+
+msgid "Band mode: height of the strip, in percent of the display"
+msgstr "Modo faixa: altura da faixa, em porcentagem do monitor"
+
+msgid "Band mode: how dark the rest of the screen is, in percent"
+msgstr "Modo faixa: o quanto o resto da tela escurece, em porcentagem"
+
+msgid "Behavior"
+msgstr "Comportamento"
+
+msgid "Bell"
+msgstr "Campainha"
+
+msgid "Black Level"
+msgstr "Nível de preto"
+
+msgid "Black of the panel in cd/m², used instead of the one the display reports"
+msgstr "Preto da tela em cd/m², usado no lugar do que o monitor informa"
+
+msgid "Blur"
+msgstr "Desfoque"
+
+msgid "Blur All Panels and Overlays"
+msgstr "Desfocar todos os painéis e sobreposições"
+
+msgid "Blur All Windows"
+msgstr "Desfocar todas as janelas"
+
+msgid "Blur Behind Windows"
+msgstr "Desfocar atrás das janelas"
+
+msgid "Blur Behind the Titlebar"
+msgstr "Desfocar atrás da barra de título"
+
+msgid "Blur Frames and Search"
+msgstr "Desfocar molduras e busca"
+
+msgid "Border"
+msgstr "Borda"
+
+msgid "Border Color"
+msgstr "Cor da borda"
+
+msgid "Border Width"
+msgstr "Largura da borda"
+
+msgid "Border around the workspace squares, in pixels, 0 for none"
+msgstr "Borda em volta dos quadros das áreas de trabalho, em pixels, 0 para nenhuma"
+
+msgid "Both buttons together are a middle click"
+msgstr "Os dois botões juntos fazem um clique do meio"
+
+msgid "Bottom"
+msgstr "Embaixo"
+
+msgid "Brightness of SDR white, in cd/m². Lower it for more room for highlights"
+msgstr "Brilho do branco SDR, em cd/m². Diminua para dar mais espaço aos realces"
+
+msgid "Brightness of this window's SDR white, in cd/m². A game can be brighter than the desktop"
+msgstr "Brilho do branco SDR desta janela, em cd/m². Um jogo pode ser mais claro que a área de trabalho"
+
+msgid "Button Areas"
+msgstr "Áreas de botões"
+
+msgid "Buttons"
+msgstr "Botões"
+
+msgid "CAS"
+msgstr "CAS"
+
+msgid "Can't Read the jff Config"
+msgstr "Não foi possível ler a configuração do jff"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Capture and Clipboard"
+msgstr "Captura e área de transferência"
+
+msgid "Card of the Focused Window"
+msgstr "Cartão da janela em foco"
+
+msgid "Cards, Lists and Notices"
+msgstr "Cartões, listas e avisos"
+
+msgid "Centered"
+msgstr "Centralizado"
+
+msgid "Change Layout"
+msgstr "Trocar o layout"
+
+msgid "Change the Model"
+msgstr "Trocar o modelo"
+
+msgid "Change undone"
+msgstr "Alteração desfeita"
+
+msgid "Choose a Panel"
+msgstr "Escolha um painel"
+
+msgid "Click Method"
+msgstr "Método de clique"
+
+msgid "Clip"
+msgstr "Cortar"
+
+msgid "Clipboard"
+msgstr "Área de transferência"
+
+msgid "Close Duration"
+msgstr "Duração ao fechar"
+
+msgid "Color"
+msgstr "Cor"
+
+msgid "Color Managed"
+msgstr "Com gerenciamento de cores"
+
+msgid "Color for All Displays"
+msgstr "Cores de todos os monitores"
+
+msgid "Color intensity, brightness is kept. 0 is gray"
+msgstr "Intensidade das cores, o brilho é mantido. 0 é cinza"
+
+msgid "Colors"
+msgstr "Cores"
+
+msgid "Columns"
+msgstr "Colunas"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "Command, like hunspell -d en_US -a"
+msgstr "Comando, como hunspell -d en_US -a"
+
+msgid "Compress"
+msgstr "Comprimir"
+
+msgid "Compress moves colors the display can't show toward gray, Clip cuts each channel. Needs the display's primaries"
+msgstr "Comprimir move para o cinza as cores que o monitor não mostra, Cortar corta cada canal. Precisa das primárias do monitor"
+
+msgid "Computer"
+msgstr "Computador"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "Connector Name, for example DP-2"
+msgstr "Nome do conector, por exemplo DP-2"
+
+msgid "Container Name"
+msgstr "Nome do contêiner"
+
+msgid "Container Rules"
+msgstr "Regras de contêiner"
+
+msgid "Container Split"
+msgstr "Divisão do contêiner"
+
+msgid "Container Templates"
+msgstr "Modelos de contêiner"
+
+msgid "Content Frame Rate"
+msgstr "Taxa de quadros do conteúdo"
+
+msgid "Content Type"
+msgstr "Tipo de conteúdo"
+
+msgid "Content follows the fingers"
+msgstr "O conteúdo acompanha os dedos"
+
+msgid "Contrast"
+msgstr "Contraste"
+
+msgid "Convert sRGB Windows Too"
+msgstr "Converter também janelas sRGB"
+
+msgid "Copy to the Clipboard"
+msgstr "Copiar para a área de transferência"
+
+msgid "Corner Radius"
+msgstr "Raio dos cantos"
+
+msgid "Corner Radius Behind Panels"
+msgstr "Raio dos cantos atrás dos painéis"
+
+msgid "Couldn't open the config file: {error}"
+msgstr "Não foi possível abrir o arquivo de configuração: {error}"
+
+msgid "Couldn't split the config: {error}"
+msgstr "Não foi possível dividir a configuração: {error}"
+
+msgid "Couldn't undo: {error}"
+msgstr "Não foi possível desfazer: {error}"
+
+msgid "Count the timeout display by display: one goes dark while the others stay lit, and only input for it wakes it. Leave it off if a display shows an app that never inhibits idle"
+msgstr "Conta o tempo monitor por monitor: um apaga enquanto os outros continuam acesos, e só o uso dele o acorda. Deixe desligado se um monitor mostra um app que nunca impede a inatividade"
+
+msgid "Ctrl"
+msgstr "Ctrl"
+
+msgid "Current Mode"
+msgstr "Modo atual"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Customize"
+msgstr "Personalizar"
+
+msgid "Dark"
+msgstr "Escuro"
+
+msgid "Dark Colors"
+msgstr "Cores escuras"
+
+msgid "Debug"
+msgstr "Depuração"
+
+msgid "Default"
+msgstr "Padrão"
+
+msgid "Default (100%)"
+msgstr "Padrão (100%)"
+
+msgid "Delete"
+msgstr "Apagar"
+
+msgid "Delete This Display"
+msgstr "Apagar este monitor"
+
+msgid "Delete {name}?"
+msgstr "Apagar {name}?"
+
+msgid "Delete…"
+msgstr "Apagar…"
+
+msgid "Desktop"
+msgstr "Área de trabalho"
+
+msgid "Device Default"
+msgstr "Do dispositivo"
+
+msgid "Device Name"
+msgstr "Nome do dispositivo"
+
+msgid "Device Name, Empty for Every Touchscreen"
+msgstr "Nome do dispositivo, vazio para todas as telas sensíveis ao toque"
+
+msgid "Device Name, for example Logitech G502"
+msgstr "Nome do dispositivo, por exemplo Logitech G502"
+
+msgid "Device Path, Read at Startup"
+msgstr "Caminho do dispositivo, lido ao iniciar"
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Dialogs"
+msgstr "Diálogos"
+
+msgid "Dimmed Text"
+msgstr "Texto esmaecido"
+
+msgid "Disable Color Management"
+msgstr "Desligar o gerenciamento de cores"
+
+msgid "Disable While Typing"
+msgstr "Desligar ao digitar"
+
+msgid "Disable With an External Mouse"
+msgstr "Desligar com um mouse externo"
+
+msgid "Dismiss"
+msgstr "Dispensar"
+
+msgid "Display"
+msgstr "Monitor"
+
+msgid "Display With the Pointer"
+msgstr "Monitor com o ponteiro"
+
+msgid "Display, like DP-1"
+msgstr "Monitor, como DP-1"
+
+msgid "Display, workspace and container"
+msgstr "Monitor, área de trabalho e contêiner"
+
+msgid "Displays"
+msgstr "Monitores"
+
+msgid "Displays with a Hot Corner"
+msgstr "Monitores com canto ativo"
+
+msgid "Do Nothing"
+msgstr "Não fazer nada"
+
+msgid "Does nothing yet"
+msgstr "Ainda não faz nada"
+
+msgid "Doesn't Have Tag"
+msgstr "Não tem a etiqueta"
+
+msgid "Drag Modifier"
+msgstr "Tecla para arrastar"
+
+msgid "Drag a display to move it, edges snap together. Click one to edit it"
+msgstr "Arraste um monitor para movê-lo, as bordas se encaixam. Clique em um para editá-lo"
+
+msgid "Draw Just Before the Refresh"
+msgstr "Desenhar logo antes da atualização"
+
+msgid "Draw the window smaller and scale it up"
+msgstr "Desenha a janela menor e a amplia"
+
+msgid "Dwell Time"
+msgstr "Tempo de espera"
+
+msgid "Edge"
+msgstr "Borda"
+
+msgid "Edge Warp"
+msgstr "Passar pela borda"
+
+msgid "Edit the settings of the jff compositor"
+msgstr "Edita as configurações do compositor jff"
+
+msgid "Effects"
+msgstr "Efeitos"
+
+msgid "Emoji Picker"
+msgstr "Seletor de emojis"
+
+msgid "Empty Alternative"
+msgstr "Alternativa vazia"
+
+msgid "Empty Rule"
+msgstr "Regra vazia"
+
+msgid "Error"
+msgstr "Erro"
+
+msgid "Every Display"
+msgstr "Todos os monitores"
+
+msgid "Every Touchscreen"
+msgstr "Todas as telas sensíveis ao toque"
+
+msgid "Every Window"
+msgstr "Todas as janelas"
+
+msgid "Every connected display is already in the config"
+msgstr "Todos os monitores conectados já estão na configuração"
+
+msgid "Every display"
+msgstr "Todos os monitores"
+
+msgid "Every kind of setting gets a file of its own in the cfg folder next to config.kdl: rules.kdl, keybinds.kdl, display.kdl and so on. config.kdl then only says include for each of them. jff behaves the same, and jff-settings writes each new setting to the file made for it.\n\nA copy of your current file is kept as config.kdl.pre-split.bak."
+msgstr "Cada tipo de ajuste ganha um arquivo próprio na pasta cfg, ao lado do config.kdl: rules.kdl, keybinds.kdl, display.kdl e assim por diante. O config.kdl passa a ter só um include para cada um. O jff se comporta igual, e o jff-settings grava cada ajuste novo no arquivo feito para ele.\n\nUma cópia do arquivo atual fica em config.kdl.pre-split.bak."
+
+msgid "Every line has to fit. With none, the rule fits every window"
+msgstr "Todas as linhas precisam corresponder. Sem nenhuma, a regra vale para todas as janelas"
+
+msgid "Every monitor gets its own set"
+msgstr "Cada monitor tem o próprio conjunto"
+
+msgid "Every panel that is open is in the list"
+msgstr "Todos os painéis abertos já estão na lista"
+
+msgid "Every window but the ones of this app"
+msgstr "Todas as janelas, menos as deste app"
+
+msgid "Every window but the ones of this program"
+msgstr "Todas as janelas, menos as deste programa"
+
+msgid "Extra"
+msgstr "Extra"
+
+msgid "Extra behavior, like Caps Lock as Escape or a shortcut to switch layouts. Show them, then open a section to pick"
+msgstr "Comportamento extra, como Caps Lock virar Escape ou um atalho para trocar de layout. Mostre as opções e abra uma seção para escolher"
+
+msgid "FSR 1"
+msgstr "FSR 1"
+
+msgid "Fade"
+msgstr "Esmaecer"
+
+msgid "File or Folder"
+msgstr "Arquivo ou pasta"
+
+msgid "Fill"
+msgstr "Preencher"
+
+msgid "Fine tuning for HDR, only used while HDR is on"
+msgstr "Ajuste fino do HDR, usado só enquanto o HDR está ligado"
+
+msgid "Fit"
+msgstr "Ajustar"
+
+msgid "Fits the roll-off to the peak the content states"
+msgstr "Ajusta a transição ao pico que o conteúdo informa"
+
+msgid "Flat"
+msgstr "Plano"
+
+msgid "Flat is a plain strip. Glass is a rounded loupe that bends the picture towards its edges. Flat is used if the GPU rejects the shader"
+msgstr "Plano é uma faixa simples. Vidro é uma lupa arredondada que curva a imagem perto das bordas. Plano é usado se a GPU rejeitar o shader"
+
+msgid "Flat is one strip. Glass gives each tab a card of its own"
+msgstr "Plano é uma faixa única. Vidro dá a cada aba um cartão próprio"
+
+msgid "Flat moves the pointer the same distance whatever the speed"
+msgstr "Plano move o ponteiro a mesma distância em qualquer velocidade"
+
+msgid "Flip"
+msgstr "Espelhar"
+
+msgid "Flip and Rotate 180°"
+msgstr "Espelhar e girar 180°"
+
+msgid "Flip and Rotate 270°"
+msgstr "Espelhar e girar 270°"
+
+msgid "Flip and Rotate 90°"
+msgstr "Espelhar e girar 90°"
+
+msgid "Floating"
+msgstr "Flutuante"
+
+msgid "Floating and Open Maximized ask for opposite things"
+msgstr "Flutuante e Abrir maximizada pedem coisas opostas"
+
+msgid "Floating and Open in Container ask for opposite things"
+msgstr "Flutuante e Abrir no contêiner pedem coisas opostas"
+
+msgid "Focus"
+msgstr "Foco"
+
+msgid "Focus Fade"
+msgstr "Transição do foco"
+
+msgid "Focus Follows Mouse"
+msgstr "O foco segue o mouse"
+
+msgid "Focus New Windows"
+msgstr "Focar janelas novas"
+
+msgid "Focused Color"
+msgstr "Cor em foco"
+
+msgid "Follow the Dropped Window"
+msgstr "Seguir a janela solta"
+
+msgid "Follows the corner radius when not set"
+msgstr "Segue o raio dos cantos quando não definido"
+
+msgid "Follows what is on screen, if the display can"
+msgstr "Acompanha o que está na tela, se o monitor for capaz"
+
+msgid "Font Family"
+msgstr "Família da fonte"
+
+msgid "For a display that is mounted sideways or upside down"
+msgstr "Para um monitor montado de lado ou de cabeça para baixo"
+
+msgid "For a display that isn't connected right now, like one on a dock"
+msgstr "Para um monitor que não está conectado agora, como o de uma dock"
+
+msgid "For an animated or glowing border. Not set, it is taken from the wallpaper when the focused color is"
+msgstr "Para uma borda animada ou com brilho. Sem definir, vem do papel de parede quando a cor em foco também vem"
+
+msgid "For an app that draws its titlebar above the window, like kitty"
+msgstr "Para um app que desenha a barra de título acima da janela, como o kitty"
+
+msgid "Force Tearing"
+msgstr "Forçar tearing"
+
+msgid "Forward"
+msgstr "Avançar"
+
+msgid "Frame Rate"
+msgstr "Taxa de quadros"
+
+msgid "Frame Rate Limit"
+msgstr "Limite da taxa de quadros"
+
+msgid "Freezing Apps"
+msgstr "Congelar apps"
+
+msgid "From -1 (slowest) to 1 (fastest)"
+msgstr "De -1 (mais lento) a 1 (mais rápido)"
+
+msgid "From 0 (invisible) to 1"
+msgstr "De 0 (invisível) a 1"
+
+msgid "From 0 (invisible) to 1. Its blur stays as strong as it is"
+msgstr "De 0 (invisível) a 1. O desfoque continua com a mesma força"
+
+msgid "From 1 to 9"
+msgstr "De 1 a 9"
+
+msgid "From the top left of its display, the window floats"
+msgstr "A partir do canto superior esquerdo do monitor, a janela flutua"
+
+msgid "Full"
+msgstr "Completo"
+
+msgid "Full Screen"
+msgstr "Tela inteira"
+
+msgid "Full enlarges the whole screen around the pointer. Band enlarges only a full-width strip that follows the pointer and dims the rest. Switch while running with the Toggle Zoom Mode action"
+msgstr "Tela inteira amplia a tela toda em volta do ponteiro. Faixa amplia só uma faixa de lado a lado que segue o ponteiro e escurece o resto. Troque durante o uso com a ação Alternar modo de zoom"
+
+msgid "Fullscreen Only"
+msgstr "Só em tela cheia"
+
+msgid "Gain of red, green and blue. Lower blue for a warmer picture"
+msgstr "Ganho de vermelho, verde e azul. Diminua o azul para uma imagem mais quente"
+
+msgid "Game"
+msgstr "Jogo"
+
+msgid "Game Content Type"
+msgstr "Tipo de conteúdo de jogo"
+
+msgid "Games on This Display"
+msgstr "Jogos neste monitor"
+
+msgid "Gaming"
+msgstr "Jogos"
+
+msgid "Gaming for All Displays"
+msgstr "Jogos em todos os monitores"
+
+msgid "Gamma 2.2"
+msgstr "Gama 2.2"
+
+msgid "Gap"
+msgstr "Espaço"
+
+msgid "Gaps"
+msgstr "Espaços"
+
+msgid "Give the Window a Tag"
+msgstr "Dar uma etiqueta à janela"
+
+msgid "Given by a window rule"
+msgstr "Dada por uma regra de janela"
+
+msgid "Glass"
+msgstr "Vidro"
+
+msgid "Glass Color Fringing"
+msgstr "Franja de cor do vidro"
+
+msgid "Glass Corner Radius"
+msgstr "Raio dos cantos do vidro"
+
+msgid "Glass Inset"
+msgstr "Recuo do vidro"
+
+msgid "Glass Refraction"
+msgstr "Refração do vidro"
+
+msgid "Glass Tabs"
+msgstr "Abas de vidro"
+
+msgid "Glass band: corner radius in pixels"
+msgstr "Faixa de vidro: raio dos cantos em pixels"
+
+msgid "Glass band: how far red and blue part at the edges, 0 to 1"
+msgstr "Faixa de vidro: o quanto o vermelho e o azul se separam nas bordas, 0 a 1"
+
+msgid "Glass band: how far the lens is kept in from the left and right edge of the display, in pixels. 0 runs it off the screen"
+msgstr "Faixa de vidro: distância da lente até as bordas esquerda e direita do monitor, em pixels. 0 a leva para fora da tela"
+
+msgid "Glass band: how much the picture bends towards the edges, 0 to 1"
+msgstr "Faixa de vidro: o quanto a imagem se curva perto das bordas, 0 a 1"
+
+msgid "Glass floats every window with a shadow and a title bar. The selected one takes the border's focused color"
+msgstr "Vidro faz cada janela flutuar com sombra e barra de título. A selecionada usa a cor em foco da borda"
+
+msgid "Global Hotkeys for Apps"
+msgstr "Atalhos globais para apps"
+
+msgid "Glow"
+msgstr "Brilho"
+
+msgid "Graphics Card"
+msgstr "Placa de vídeo"
+
+msgid "Group Containers"
+msgstr "Agrupar contêineres"
+
+msgid "Groups of windows that tile among themselves. Needed by container rules, Open in Container, tabs and the container shortcuts"
+msgstr "Grupos de janelas que se organizam lado a lado entre si. Necessário para regras de contêiner, Abrir no contêiner, abas e os atalhos de contêiner"
+
+msgid "HDR"
+msgstr "HDR"
+
+msgid "HDR and Color"
+msgstr "HDR e cores"
+
+msgid "Height"
+msgstr "Altura"
+
+msgid "Held with a number, Enter or the arrows to use a live row. Pick one no shortcut uses"
+msgstr "Segurada com um número, Enter ou as setas para usar uma linha ao vivo. Escolha uma que nenhum atalho use"
+
+msgid "Hide"
+msgstr "Esconder"
+
+msgid "Hide After Resting"
+msgstr "Esconder após ficar parado"
+
+msgid "Hide From Screen Sharing"
+msgstr "Esconder do compartilhamento de tela"
+
+msgid "Hide Options"
+msgstr "Esconder opções"
+
+msgid "Hide While Fullscreen"
+msgstr "Esconder em tela cheia"
+
+msgid "Hide While Typing"
+msgstr "Esconder ao digitar"
+
+msgid "Hide Windows Behind a Container"
+msgstr "Esconder janelas atrás de um contêiner"
+
+msgid "High Dynamic Range"
+msgstr "Alto alcance dinâmico"
+
+msgid "History Size"
+msgstr "Tamanho do histórico"
+
+msgid "Hold Time"
+msgstr "Tempo para segurar"
+
+msgid "Hold a letter in a text field to pick an accented one with 1 to 9 or the arrows. While it is on, jff repeats held keys itself. Games get every key straight through"
+msgstr "Segure uma letra em um campo de texto para escolher uma acentuada com 1 a 9 ou as setas. Enquanto está ligado, o próprio jff repete as teclas seguradas. Jogos recebem todas as teclas diretamente"
+
+msgid "Hold it and scroll to zoom"
+msgstr "Segure e role para dar zoom"
+
+msgid "Hot Corner"
+msgstr "Canto ativo"
+
+msgid "How SDR windows are read. Gamma 2.2 gives the darker darks most SDR displays show"
+msgstr "Como as janelas SDR são lidas. Gama 2.2 dá os escuros mais fechados que a maioria dos monitores SDR mostra"
+
+msgid "How a press on the pad becomes a left, right or middle click"
+msgstr "Como um clique no touchpad vira clique esquerdo, direito ou do meio"
+
+msgid "How a tiling container looks in the overview. The glass style shows only the name"
+msgstr "Aparência de um contêiner lado a lado na visão geral. O estilo vidro mostra só o nome"
+
+msgid "How big the window is and where"
+msgstr "O tamanho da janela e onde ela fica"
+
+msgid "How highlights brighter than the display can show are rolled off"
+msgstr "Como são suavizados os realces mais claros do que o monitor consegue mostrar"
+
+msgid "How long a change of the zoom takes, in milliseconds"
+msgstr "Quanto leva uma mudança do zoom, em milissegundos"
+
+msgid "How long it takes to open and close, in milliseconds, 0 for none"
+msgstr "Quanto leva para abrir e fechar, em milissegundos, 0 para nenhuma"
+
+msgid "How long the color takes to change, in milliseconds"
+msgstr "Quanto a cor leva para mudar, em milissegundos"
+
+msgid "How long the pointer waits in the corner, in milliseconds"
+msgstr "Quanto o ponteiro espera no canto, em milissegundos"
+
+msgid "How many copies are kept, 1 is only the latest"
+msgstr "Quantas cópias são guardadas, 1 é só a mais recente"
+
+msgid "How the part shown follows the pointer"
+msgstr "Como a parte mostrada segue o ponteiro"
+
+msgid "How the smaller picture fills the window. Needs a Render Resolution or Render Scale"
+msgstr "Como a imagem menor preenche a janela. Precisa de Resolução de renderização ou Escala de renderização"
+
+msgid "How windows that open on a display, or on one workspace of it, are laid out. The most specific rule that fits wins. A change applies to the next window that opens"
+msgstr "Como são organizadas as janelas que abrem em um monitor ou em uma área de trabalho dele. Vale a regra mais específica. Uma mudança vale para a próxima janela que abrir"
+
+msgid "ICC Profile Path"
+msgstr "Caminho do perfil ICC"
+
+msgid "Ignore What the App Says"
+msgstr "Ignorar o que o app diz"
+
+msgid "Ignore touches while typing"
+msgstr "Ignora toques enquanto você digita"
+
+msgid "In MiB. A bigger copy is not kept"
+msgstr "Em MiB. Uma cópia maior não é guardada"
+
+msgid "In cd/m², used instead of the one the display reports"
+msgstr "Em cd/m², usado no lugar do que o monitor informa"
+
+msgid "In milliseconds"
+msgstr "Em milissegundos"
+
+msgid "In milliseconds, from 100 to 60000"
+msgstr "Em milissegundos, de 100 a 60000"
+
+msgid "In pixels"
+msgstr "Em pixels"
+
+msgid "In pixels, 0 for none"
+msgstr "Em pixels, 0 para nenhum"
+
+msgid "In pixels, 0 for square corners"
+msgstr "Em pixels, 0 para cantos retos"
+
+msgid "In pixels, 0 turns the border off"
+msgstr "Em pixels, 0 desliga a borda"
+
+msgid "In pixels, 0 turns the hot corner off"
+msgstr "Em pixels, 0 desliga o canto ativo"
+
+msgid "In pixels, 38 for kitty. Needed by the two rows below"
+msgstr "Em pixels, 38 para o kitty. Necessário para as duas linhas abaixo"
+
+msgid "In pixels, between the strip and the window"
+msgstr "Em pixels, entre a faixa e a janela"
+
+msgid "In pixels, jff picks a size when not set"
+msgstr "Em pixels, o jff escolhe um tamanho quando não definido"
+
+msgid "In pixels, the corners of a tab"
+msgstr "Em pixels, os cantos de uma aba"
+
+msgid "In pixels. Falls back to $XCURSOR_SIZE, then 24. An app that is already open keeps the size it read at its start"
+msgstr "Em pixels. Sem definir, usa $XCURSOR_SIZE e depois 24. Um app já aberto mantém o tamanho que leu ao iniciar"
+
+msgid "In pixels. Follows the corner radius when not set"
+msgstr "Em pixels. Segue o raio dos cantos quando não definido"
+
+msgid "In pixels. The height of one tab, and of the strip when it is on the top or the bottom"
+msgstr "Em pixels. A altura de uma aba, e da faixa quando ela fica em cima ou embaixo"
+
+msgid "In pixels. The most a tab gets along the top or the bottom, and the width of the strip on the left or the right"
+msgstr "Em pixels. O máximo que uma aba ocupa em cima ou embaixo, e a largura da faixa à esquerda ou à direita"
+
+msgid "In seconds"
+msgstr "Em segundos"
+
+msgid "In the middle of its display, the window floats"
+msgstr "No meio do monitor, a janela flutua"
+
+msgid "Include the Pointer"
+msgstr "Incluir o ponteiro"
+
+msgid "Info"
+msgstr "Informação"
+
+msgid "Integer Steps"
+msgstr "Múltiplos inteiros"
+
+msgid "It goes back to the touchpad or mouse settings"
+msgstr "Ele volta aos ajustes de touchpad ou mouse"
+
+msgid "It isn't connected. Removes its settings from the config for good"
+msgstr "Não está conectado. Remove os ajustes dele da configuração de vez"
+
+msgid "It stays connected but shows nothing"
+msgstr "Continua conectado, mas não mostra nada"
+
+msgid "It stays connected but shows nothing. This also adds it to the config"
+msgstr "Continua conectado, mas não mostra nada. Isso também o adiciona à configuração"
+
+msgid "Its settings are removed from the config. This can't be undone."
+msgstr "Os ajustes dele são removidos da configuração. Isso não pode ser desfeito."
+
+msgid "Join modifiers and the key with +, like Alt+Return. Symbols go by name, like comma or minus"
+msgstr "Junte os modificadores e a tecla com +, como Alt+Return. Símbolos vão pelo nome em inglês, como comma ou minus"
+
+msgid "Keep Copies After an App Closes"
+msgstr "Manter cópias depois que um app fecha"
+
+msgid "Keep One File"
+msgstr "Manter um arquivo só"
+
+msgid "Keep Running"
+msgstr "Manter em execução"
+
+msgid "Keep Running goes by the Program, it can't have anything else under Which Windows"
+msgstr "Manter em execução funciona pelo Programa, não pode haver mais nada em Quais janelas"
+
+msgid "Keep Running if jff Restarts"
+msgstr "Manter em execução se o jff reiniciar"
+
+msgid "Keep Size"
+msgstr "Manter tamanho"
+
+msgid "Keeps direct scanout working"
+msgstr "Mantém funcionando o envio direto para a tela"
+
+msgid "Key Bindings"
+msgstr "Atalhos de teclado"
+
+msgid "Key Combination"
+msgstr "Combinação de teclas"
+
+msgid "Key Combination, for example Super+Return"
+msgstr "Combinação de teclas, por exemplo Super+Return"
+
+msgid "Key Held While Held"
+msgstr "Tecla segurada ao segurar"
+
+msgid "Key Sent on a Tap, the Key Itself When Empty"
+msgstr "Tecla enviada ao tocar, a própria tecla quando vazio"
+
+msgid "Key and What It Becomes, like i up"
+msgstr "A tecla e no que ela se transforma, como i up"
+
+msgid "Key, like capslock"
+msgstr "Tecla, como capslock"
+
+msgid "Keyboard Model"
+msgstr "Modelo do teclado"
+
+msgid "Keyboard and Pointer"
+msgstr "Teclado e ponteiro"
+
+msgid "Keys That Ask"
+msgstr "Teclas que pedem sugestões"
+
+msgid "Keys That Open It"
+msgstr "Teclas que o abrem"
+
+msgid "Kill Windows That Don't Close"
+msgstr "Encerrar à força janelas que não fecham"
+
+msgid "Knee"
+msgstr "Joelho"
+
+msgid "Laid over the whole display behind the workspaces"
+msgstr "Aplicada sobre o monitor inteiro, atrás das áreas de trabalho"
+
+msgid "Landscape"
+msgstr "Paisagem"
+
+msgid "Language, like en-US"
+msgstr "Idioma, como en-US"
+
+msgid "LanguageTool"
+msgstr "LanguageTool"
+
+msgid "LanguageTool Address, like http://127.0.0.1:8081"
+msgstr "Endereço do LanguageTool, como http://127.0.0.1:8081"
+
+msgid "Largest Copy"
+msgstr "Maior cópia"
+
+msgid "Layer Held While Held"
+msgstr "Camada ativa ao segurar"
+
+msgid "Layer Name"
+msgstr "Nome da camada"
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Layout Rules"
+msgstr "Regras de layout"
+
+msgid "Layouts"
+msgstr "Layouts"
+
+msgid "Leaves this alone"
+msgstr "Não muda nada"
+
+msgid "Left"
+msgstr "Esquerda"
+
+msgid "Left-Handed"
+msgstr "Canhoto"
+
+msgid "Let apps bind their own hotkeys (xx-hotkey)"
+msgstr "Permite que os apps criem seus próprios atalhos (xx-hotkey)"
+
+msgid "Lets a monitor that supports it pick a game, video or photo mode, which X11 and Proton windows can't ask for"
+msgstr "Permite que um monitor compatível escolha um modo de jogo, vídeo ou foto, o que janelas X11 e Proton não conseguem pedir"
+
+msgid "Lets the mouse and touchpad enter virtual displays (created with jff msg output create or by a client). Off keeps the pointer on the real displays"
+msgstr "Permite que o mouse e o touchpad entrem em monitores virtuais (criados com jff msg output create ou por um cliente). Desligado mantém o ponteiro nos monitores reais"
+
+msgid "Letter and Accents"
+msgstr "Letra e acentos"
+
+msgid "Letters"
+msgstr "Letras"
+
+msgid "Level"
+msgstr "Nível"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Light Colors"
+msgstr "Cores claras"
+
+msgid "Light added to the shadows in cd/m². A negative value crushes them"
+msgstr "Luz acrescentada às sombras em cd/m². Um valor negativo as fecha"
+
+msgid "Limit or declare the window's frame rate"
+msgstr "Limita ou declara a taxa de quadros da janela"
+
+msgid "Line Around the Focused Card"
+msgstr "Linha em volta do cartão em foco"
+
+msgid "Line Around the Others"
+msgstr "Linha em volta dos outros"
+
+msgid "Linear"
+msgstr "Linear"
+
+msgid "Live Spell Suggestions"
+msgstr "Sugestões ortográficas ao vivo"
+
+msgid "Live Suggestion Delay"
+msgstr "Atraso das sugestões ao vivo"
+
+msgid "Live Suggestion Modifier"
+msgstr "Modificador das sugestões ao vivo"
+
+msgid "Logging"
+msgstr "Registro"
+
+msgid "Look"
+msgstr "Visual"
+
+msgid "Look for Displays Again"
+msgstr "Procurar monitores de novo"
+
+msgid "Lower latency in fullscreen games, at the cost of tearing"
+msgstr "Menos latência em jogos em tela cheia, ao custo de tearing"
+
+msgid "Lowers input lag, by up to about 10 ms at 60 Hz. Not used with VRR or tearing, or on a display of a second graphics card"
+msgstr "Reduz o atraso de entrada em até cerca de 10 ms a 60 Hz. Não é usado com VRR ou tearing, nem em um monitor de uma segunda placa de vídeo"
+
+msgid "Main Menu"
+msgstr "Menu principal"
+
+msgid "Makes everything larger, handy on a high-resolution display"
+msgstr "Deixa tudo maior, útil em um monitor de alta resolução"
+
+msgid "Mask Secrets"
+msgstr "Mascarar segredos"
+
+msgid "Match App ID"
+msgstr "ID do app correspondente"
+
+msgid "Match Tag"
+msgstr "Etiqueta correspondente"
+
+msgid "Match Title"
+msgstr "Título correspondente"
+
+msgid "Maximize New Windows"
+msgstr "Maximizar janelas novas"
+
+msgid "Maximized Windows Fill the Screen"
+msgstr "Janelas maximizadas preenchem a tela"
+
+msgid "Maximum Zoom"
+msgstr "Zoom máximo"
+
+msgid "Middle"
+msgstr "Meio"
+
+msgid "Middle Click Emulation"
+msgstr "Emular o clique do meio"
+
+msgid "Milliseconds a letter is held before its accents show"
+msgstr "Milissegundos segurando uma letra até os acentos aparecerem"
+
+msgid "Milliseconds before a press counts as a hold. Too low and a game's jump key turns into a hold"
+msgstr "Milissegundos até um toque contar como segurar. Um valor muito baixo faz a tecla de pulo de um jogo virar segurar"
+
+msgid "Milliseconds of typing pause before a window with Live Spell Suggestions asks"
+msgstr "Milissegundos de pausa na digitação até uma janela com Sugestões ortográficas ao vivo pedir sugestões"
+
+msgid "Milliseconds the pointer rests before it hides, 0 for never"
+msgstr "Milissegundos com o ponteiro parado até ele se esconder, 0 para nunca"
+
+msgid "Minimize Windows When Freezing"
+msgstr "Minimizar janelas ao congelar"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "Mode, for example 1920x1080@60"
+msgstr "Modo, por exemplo 1920x1080@60"
+
+msgid "Model"
+msgstr "Modelo"
+
+msgid "Modifier key for dragging windows"
+msgstr "Tecla modificadora para arrastar janelas"
+
+msgid "More passes make a softer blur"
+msgstr "Mais passadas deixam o desfoque mais suave"
+
+msgid "Most Results"
+msgstr "Máximo de resultados"
+
+msgid "Most Suggestions"
+msgstr "Máximo de sugestões"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Mouse Follows Focus"
+msgstr "O mouse segue o foco"
+
+msgid "Mouse and Touch"
+msgstr "Mouse e toque"
+
+msgid "Move Down"
+msgstr "Mover para baixo"
+
+msgid "Move Up"
+msgstr "Mover para cima"
+
+msgid "Name Color"
+msgstr "Cor do nome"
+
+msgid "Natural Scrolling"
+msgstr "Rolagem natural"
+
+msgid "Navigation"
+msgstr "Navegação"
+
+msgid "Nearest"
+msgstr "Mais próximo"
+
+msgid "Needs a Render Resolution or Render Scale"
+msgstr "Precisa de Resolução de renderização ou Escala de renderização"
+
+msgid "Needs a display, since every display has its own workspace 1"
+msgstr "Precisa de um monitor, já que cada monitor tem a própria área de trabalho 1"
+
+msgid "Needs a hold key or a hold layer"
+msgstr "Precisa de uma tecla ou de uma camada ao segurar"
+
+msgid "Needs an HDR display and a cable that carries it"
+msgstr "Precisa de um monitor HDR e de um cabo que o suporte"
+
+msgid "Needs blur turned on"
+msgstr "Precisa do desfoque ligado"
+
+msgid "Needs tiling containers"
+msgstr "Precisa de contêineres lado a lado"
+
+msgid "Neon"
+msgstr "Neon"
+
+msgid "Never Convert Fullscreen Windows"
+msgstr "Nunca converter janelas em tela cheia"
+
+msgid "New Windows"
+msgstr "Janelas novas"
+
+msgid "No"
+msgstr "Não"
+
+msgid "No Container Rules"
+msgstr "Nenhuma regra de contêiner"
+
+msgid "No Container Templates"
+msgstr "Nenhum modelo de contêiner"
+
+msgid "No Layers"
+msgstr "Nenhuma camada"
+
+msgid "No Layout Rules"
+msgstr "Nenhuma regra de layout"
+
+msgid "No Name"
+msgstr "Sem nome"
+
+msgid "No Results Found"
+msgstr "Nenhum resultado encontrado"
+
+msgid "No Shortcuts"
+msgstr "Nenhum atalho"
+
+msgid "No Single Devices"
+msgstr "Nenhum dispositivo individual"
+
+msgid "No Sound"
+msgstr "Sem som"
+
+msgid "No Tap and Hold Keys"
+msgstr "Nenhuma tecla de tocar e segurar"
+
+msgid "No Touchscreen Mapping"
+msgstr "Nenhum mapeamento de tela sensível ao toque"
+
+msgid "No Way to Switch Layouts"
+msgstr "Nenhuma forma de trocar de layout"
+
+msgid "No Window Rules"
+msgstr "Nenhuma regra de janela"
+
+msgid "No config yet. The first change creates {file}"
+msgstr "Ainda não há configuração. A primeira alteração cria {file}"
+
+msgid "No containers yet. Type a name, the window starts a container with it. Needs Tiling Containers"
+msgstr "Ainda não há contêineres. Digite um nome e a janela cria um contêiner com ele. Precisa de Contêineres lado a lado"
+
+msgid "No display set"
+msgstr "Nenhum monitor definido"
+
+msgid "No displays found\nConnect one, or add it by its connector name below"
+msgstr "Nenhum monitor encontrado\nConecte um, ou adicione-o abaixo pelo nome do conector"
+
+msgid "No gap, border or rounded corners around a maximized window. Off gives them back"
+msgstr "Sem espaço, borda ou cantos arredondados em volta de uma janela maximizada. Desligado traz tudo de volta"
+
+msgid "No open window to take a title from. Open the app first, or type it"
+msgstr "Nenhuma janela aberta para usar o título. Abra o app primeiro, ou digite o título"
+
+msgid "No open windows to pick from. Open the app first, or type its app id"
+msgstr "Nenhuma janela aberta para escolher. Abra o app primeiro, ou digite o ID dele"
+
+msgid "No open windows to pick from. Open the app first, or type the name of its program"
+msgstr "Nenhuma janela aberta para escolher. Abra o app primeiro, ou digite o nome do programa"
+
+msgid "No other panel is open. Type its name instead"
+msgstr "Nenhum outro painel está aberto. Digite o nome dele"
+
+msgid "No tags yet. Type one, or give a window a tag with a rule"
+msgstr "Ainda não há etiquetas. Digite uma, ou dê uma etiqueta a uma janela com uma regra"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "None. The rule fits whatever its other lines fit"
+msgstr "Nenhuma. A regra vale para o que as outras linhas dela pedem"
+
+msgid "Not App ID"
+msgstr "Não é o ID de app"
+
+msgid "Not Now"
+msgstr "Agora não"
+
+msgid "Not Program"
+msgstr "Não é o programa"
+
+msgid "Not Tag"
+msgstr "Não tem a etiqueta"
+
+msgid "Not This App"
+msgstr "Não é este app"
+
+msgid "Not This Program"
+msgstr "Não é este programa"
+
+msgid "Not applied, jff refused the config: {error}"
+msgstr "Não aplicado, o jff recusou a configuração: {error}"
+
+msgid "Not connected"
+msgstr "Não conectado"
+
+msgid "Not connected right now"
+msgstr "Não está conectado agora"
+
+msgid "Not used by the glass style"
+msgstr "Não é usada pelo estilo vidro"
+
+msgid "Nothing is read or looked up until the key is pressed. Needs an app that sends the text around its cursor, like GTK, Qt and browsers"
+msgstr "Nada é lido nem consultado até a tecla ser pressionada. Precisa de um app que envie o texto em volta do cursor, como GTK, Qt e navegadores"
+
+msgid "Num Lock on at Startup"
+msgstr "Num Lock ligado ao iniciar"
+
+msgid "Number of Fingers"
+msgstr "Número de dedos"
+
+msgid "Number of Workspaces"
+msgstr "Número de áreas de trabalho"
+
+msgid "Off"
+msgstr "Desligado"
+
+msgid "Off stops a new window from taking the keyboard while you type in another one"
+msgstr "Desligado impede que uma janela nova pegue o teclado enquanto você digita em outra"
+
+msgid "Offset"
+msgstr "Deslocamento"
+
+msgid "On Every Workspace"
+msgstr "Em todas as áreas de trabalho"
+
+msgid "On a window of {app}"
+msgstr "Em uma janela de {app}"
+
+msgid "On when not set, for a touchpad"
+msgstr "Ligado quando não definido, para um touchpad"
+
+msgid "On-Screen Display"
+msgstr "Avisos na tela"
+
+msgid "One Above the Other"
+msgstr "Uma acima da outra"
+
+msgid "One Finger Left, Two Middle, Three Right"
+msgstr "Um dedo esquerdo, dois meio, três direito"
+
+msgid "One Finger Left, Two Right, Three Middle"
+msgstr "Um dedo esquerdo, dois direito, três meio"
+
+msgid "One character each, with Super held. The default is . ;"
+msgstr "Um caractere cada, com Super pressionada. O padrão é . ;"
+
+msgid "One character each, with Super held. The default is /"
+msgstr "Um caractere cada, com Super pressionada. O padrão é /"
+
+msgid "One of"
+msgstr "Uma destas"
+
+msgid "Only Name It"
+msgstr "Só dar o nome"
+
+msgid "Only These Apps Are Blurred"
+msgstr "Só estes apps são desfocados"
+
+msgid "Only These Panels Are Blurred"
+msgstr "Só estes painéis são desfocados"
+
+msgid "Only for apps opened after this is on"
+msgstr "Só para apps abertos depois de ligar isto"
+
+msgid "Only matters for a keyboard with keys the generic model doesn't know"
+msgstr "Só importa para um teclado com teclas que o modelo genérico não conhece"
+
+msgid "Only on a display with HDR on"
+msgstr "Só em um monitor com HDR ligado"
+
+msgid "Only with the plain look"
+msgstr "Só com o visual simples"
+
+msgid "Opacity"
+msgstr "Opacidade"
+
+msgid "Open Animation"
+msgstr "Animação ao abrir"
+
+msgid "Open Centered"
+msgstr "Abrir centralizada"
+
+msgid "Open Config File"
+msgstr "Abrir o arquivo de configuração"
+
+msgid "Open Duration"
+msgstr "Duração ao abrir"
+
+msgid "Open Maximized"
+msgstr "Abrir maximizada"
+
+msgid "Open Position"
+msgstr "Posição ao abrir"
+
+msgid "Open Position and Open Centered both say where the window goes"
+msgstr "Posição ao abrir e Abrir centralizada dizem, as duas, onde a janela fica"
+
+msgid "Open Size"
+msgstr "Tamanho ao abrir"
+
+msgid "Open Windows Into the Container"
+msgstr "Abrir janelas dentro do contêiner"
+
+msgid "Open in Container"
+msgstr "Abrir no contêiner"
+
+msgid "Open on an Empty Display"
+msgstr "Abrir em um monitor vazio"
+
+msgid "Open {app} first, so its program can be found, or type it under Program"
+msgstr "Abra {app} primeiro, para que o programa seja encontrado, ou digite-o em Programa"
+
+msgid "Opening and Dragging"
+msgstr "Abrir e arrastar"
+
+msgid "Opens the overview when the display in use has no windows"
+msgstr "Abre a visão geral quando o monitor em uso não tem janelas"
+
+msgid "Options"
+msgstr "Opções"
+
+msgid "Or"
+msgstr "Ou"
+
+msgid "Or Any of These"
+msgstr "Ou qualquer uma destas"
+
+msgid "Order and Removal"
+msgstr "Ordem e remoção"
+
+msgid "Order does not matter: the most specific rule that fits wins"
+msgstr "A ordem não importa: vale a regra mais específica"
+
+msgid "Orientation"
+msgstr "Orientação"
+
+msgid "Other Cards"
+msgstr "Outros cartões"
+
+msgid "Other Tabs"
+msgstr "Outras abas"
+
+msgid "Out-of-Gamut Colors"
+msgstr "Cores fora da gama"
+
+msgid "Overview"
+msgstr "Visão geral"
+
+msgid "Overview Containers"
+msgstr "Contêineres na visão geral"
+
+msgid "Own Titlebar"
+msgstr "Barra de título própria"
+
+msgid "Panel Namespace"
+msgstr "Namespace do painel"
+
+msgid "Panels Blur Only the Wallpaper"
+msgstr "Painéis desfocam só o papel de parede"
+
+msgid "Panels Hidden From Screen Sharing"
+msgstr "Painéis escondidos do compartilhamento de tela"
+
+msgid "Panels Never Blurred"
+msgstr "Painéis nunca desfocados"
+
+msgid "Panels and menus ignore the windows behind them"
+msgstr "Painéis e menus ignoram as janelas atrás deles"
+
+msgid "Panels, launchers and notifications that calls, recordings and screenshot apps don't show. You still see them"
+msgstr "Painéis, lançadores e notificações que chamadas, gravações e apps de captura não mostram. Você continua vendo todos"
+
+msgid "Paper"
+msgstr "Papel"
+
+msgid "Paper is a sheet around the window. Glow blends the two focused colors and lights up what is around the window"
+msgstr "Papel é uma folha em volta da janela. Brilho mistura as duas cores em foco e ilumina o que está em volta da janela"
+
+msgid "Passes"
+msgstr "Passadas"
+
+msgid "Peak Brightness"
+msgstr "Brilho máximo"
+
+msgid "Photo"
+msgstr "Foto"
+
+msgid "Pick a Container"
+msgstr "Escolher um contêiner"
+
+msgid "Pick a Program"
+msgstr "Escolher um programa"
+
+msgid "Pick a Tag"
+msgstr "Escolher uma etiqueta"
+
+msgid "Pick a Window Title"
+msgstr "Escolher o título de uma janela"
+
+msgid "Pick an App"
+msgstr "Escolher um app"
+
+msgid "Pick one of the open apps, or start empty"
+msgstr "Escolha um dos apps abertos, ou comece vazia"
+
+msgid "Pick one of the open windows, or type its app id"
+msgstr "Escolha uma das janelas abertas, ou digite o ID do app"
+
+msgid "Pick the Program to keep running"
+msgstr "Escolha o Programa que deve continuar em execução"
+
+msgid "Pick the Program to keep running first"
+msgstr "Escolha primeiro o Programa que deve continuar em execução"
+
+msgid "Picture"
+msgstr "Imagem"
+
+msgid "Plain"
+msgstr "Simples"
+
+msgid "Plain Windows"
+msgstr "Janelas comuns"
+
+msgid "Pointer"
+msgstr "Ponteiro"
+
+msgid "Pointer Speed"
+msgstr "Velocidade do ponteiro"
+
+msgid "Pointer on Virtual Displays"
+msgstr "Ponteiro em monitores virtuais"
+
+msgid "Pop"
+msgstr "Saltar"
+
+msgid "Popup Corner Radius"
+msgstr "Raio dos cantos dos menus"
+
+msgid "Position"
+msgstr "Posição"
+
+msgid "Power"
+msgstr "Energia"
+
+msgid "Power Button"
+msgstr "Botão de energia"
+
+msgid "Power Off"
+msgstr "Desligar o computador"
+
+msgid "Power and Logs"
+msgstr "Energia e registros"
+
+msgid "Program"
+msgstr "Programa"
+
+msgid "Program and Arguments"
+msgstr "Programa e argumentos"
+
+msgid "Programs"
+msgstr "Programas"
+
+msgid "Proportional"
+msgstr "Proporcional"
+
+msgid "Push"
+msgstr "Empurrar"
+
+msgid "Pushing the pointer into the edge of a display with no neighbour there sends it to the next display"
+msgstr "Empurrar o ponteiro contra a borda de um monitor sem vizinho daquele lado o envia para o próximo monitor"
+
+msgid "Quit"
+msgstr "Sair"
+
+msgid "Radius, or Namespace and Radius"
+msgstr "Raio, ou namespace e raio"
+
+msgid "Read as sRGB"
+msgstr "Ler como sRGB"
+
+msgid "Recovery"
+msgstr "Recuperação"
+
+msgid "Remember Layouts"
+msgstr "Lembrar layouts"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Remove This Alternative"
+msgstr "Remover esta alternativa"
+
+msgid "Remove This Device"
+msgstr "Remover este dispositivo"
+
+msgid "Remove This Key"
+msgstr "Remover esta tecla"
+
+msgid "Remove This Layer"
+msgstr "Remover esta camada"
+
+msgid "Remove This Layout"
+msgstr "Remover este layout"
+
+msgid "Remove This Mapping"
+msgstr "Remover este mapeamento"
+
+msgid "Remove This Rule"
+msgstr "Remover esta regra"
+
+msgid "Remove This Shortcut"
+msgstr "Remover este atalho"
+
+msgid "Remove This Template"
+msgstr "Remover este modelo"
+
+msgid "Removes its custom settings, jff goes back to its defaults"
+msgstr "Remove os ajustes personalizados e o jff volta aos padrões dele"
+
+msgid "Render Resolution"
+msgstr "Resolução de renderização"
+
+msgid "Render Resolution and Render Scale both say the render size, use one"
+msgstr "Resolução de renderização e Escala de renderização definem, as duas, o tamanho desenhado. Use uma"
+
+msgid "Render Scale"
+msgstr "Escala de renderização"
+
+msgid "Render Size and Upscaling"
+msgstr "Tamanho de renderização e ampliação"
+
+msgid "Repeat Delay"
+msgstr "Atraso da repetição"
+
+msgid "Repeat Rate"
+msgstr "Taxa de repetição"
+
+msgid "Repeats per second, 0 for no repeat"
+msgstr "Repetições por segundo, 0 para não repetir"
+
+msgid "Reset"
+msgstr "Restaurar"
+
+msgid "Reset This Display"
+msgstr "Restaurar este monitor"
+
+msgid "Reset to Default"
+msgstr "Restaurar o padrão"
+
+msgid "Resolution and Refresh Rate"
+msgstr "Resolução e taxa de atualização"
+
+msgid "Restart jff When It Hangs"
+msgstr "Reiniciar o jff quando ele travar"
+
+msgid "Restore Apps From the Last Session"
+msgstr "Restaurar os apps da última sessão"
+
+msgid "Restored Windows"
+msgstr "Janelas restauradas"
+
+msgid "Right"
+msgstr "Direita"
+
+msgid "Rotate 180°"
+msgstr "Girar 180°"
+
+msgid "Rotate 270° Counter-Clockwise"
+msgstr "Girar 270° no sentido anti-horário"
+
+msgid "Rotate 90° Counter-Clockwise"
+msgstr "Girar 90° no sentido anti-horário"
+
+msgid "Rule {n}"
+msgstr "Regra {n}"
+
+msgid "Rules File"
+msgstr "Arquivo de regras"
+
+msgid "Run through the shell, so pipes and variables work"
+msgstr "Executados pelo shell, então pipes e variáveis funcionam"
+
+msgid "SDR Decoding"
+msgstr "Decodificação SDR"
+
+msgid "SDR White"
+msgstr "Branco SDR"
+
+msgid "SDR white {n}"
+msgstr "branco SDR {n}"
+
+msgid "Saturation"
+msgstr "Saturação"
+
+msgid "Saved Layout to Apply"
+msgstr "Layout salvo a aplicar"
+
+msgid "Saved and applied"
+msgstr "Salvo e aplicado"
+
+msgid "Says which window rang"
+msgstr "Diz qual janela tocou"
+
+msgid "Scale"
+msgstr "Escala"
+
+msgid "Scale magnifies it with the screen, Keep leaves it at its normal size"
+msgstr "Se amplia junto com a tela ou fica no tamanho normal"
+
+msgid "Scaling Filter"
+msgstr "Filtro de escala"
+
+msgid "Screen"
+msgstr "Tela"
+
+msgid "Screen Sharing"
+msgstr "Compartilhamento de tela"
+
+msgid "Screenshot Folder"
+msgstr "Pasta das capturas de tela"
+
+msgid "Screenshots"
+msgstr "Capturas de tela"
+
+msgid "Scroll Button"
+msgstr "Botão de rolagem"
+
+msgid "Scroll Method"
+msgstr "Método de rolagem"
+
+msgid "Scroll Modifier"
+msgstr "Modificador da rolagem"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Search Background"
+msgstr "Fundo da busca"
+
+msgid "Search Text Color"
+msgstr "Cor do texto da busca"
+
+msgid "Search settings  Ctrl F"
+msgstr "Buscar ajustes  Ctrl F"
+
+msgid "Search the Options"
+msgstr "Buscar nas opções"
+
+msgid "Second Focused Color"
+msgstr "Segunda cor em foco"
+
+msgid "Seconds the pointer rests before it hides, only while the focused window is fullscreen. 0 for never"
+msgstr "Segundos com o ponteiro parado até ele se esconder, só enquanto a janela em foco está em tela cheia. 0 para nunca"
+
+msgid "Seconds without keyboard, mouse, touch or tablet input before the displays switch off, up to 86400. Any such input switches them on again. Reset leaves it off"
+msgstr "Segundos sem usar teclado, mouse, toque ou mesa digitalizadora até os monitores apagarem, no máximo 86400. Qualquer uso os acende de novo. Restaurar deixa desligado"
+
+msgid "Selection Color"
+msgstr "Cor da seleção"
+
+msgid "Selection Outline"
+msgstr "Contorno da seleção"
+
+msgid "Send nothing at all"
+msgstr "Não envia nada"
+
+msgid "Send nothing while a mouse is plugged in"
+msgstr "Não envia nada enquanto um mouse está conectado"
+
+msgid "Sends SIGKILL to the program of a window still open after it was asked to close. Every other window of that program and anything unsaved is lost"
+msgstr "Envia SIGKILL ao programa de uma janela que continua aberta depois do pedido para fechar. Todas as outras janelas desse programa e tudo o que não foi salvo se perdem"
+
+msgid "Server-Side Decorations Only"
+msgstr "Só decorações do servidor"
+
+msgid "Session"
+msgstr "Sessão"
+
+msgid "Set when the window opens"
+msgstr "Definido quando a janela abre"
+
+msgid "Settings"
+msgstr "Configurações"
+
+msgid "Shadow Lift"
+msgstr "Clarear sombras"
+
+msgid "Sharpness"
+msgstr "Nitidez"
+
+msgid "Shell Commands"
+msgstr "Comandos do shell"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Shortcuts"
+msgstr "Atalhos"
+
+msgid "Show Options"
+msgstr "Mostrar opções"
+
+msgid "Show Thumbnails"
+msgstr "Mostrar miniaturas"
+
+msgid "Show a Notice"
+msgstr "Mostrar um aviso"
+
+msgid "Show a Notice When Freezing"
+msgstr "Mostrar um aviso ao congelar"
+
+msgid "Show the Search in the Field"
+msgstr "Mostrar a busca no campo"
+
+msgid "Show the options below and pick a shortcut under Switching to Another Layout, like Alt+Shift"
+msgstr "Mostre as opções abaixo e escolha um atalho na seção de troca para outro layout, como Alt+Shift"
+
+msgid "Shown on every workspace of its display"
+msgstr "Mostrada em todas as áreas de trabalho do monitor dela"
+
+msgid "Shows the window as plain sRGB whatever color its app tagged it with"
+msgstr "Mostra a janela como sRGB simples, seja qual for a cor informada pelo app"
+
+msgid "Shows the workspace the window was dropped on and focuses it. Off only sends it"
+msgstr "Mostra a área de trabalho onde a janela foi solta e dá o foco a ela. Desligado só a envia"
+
+msgid "Side"
+msgstr "Lateral"
+
+msgid "Side by Side"
+msgstr "Lado a lado"
+
+msgid "Signals HDR10 when the display and cable can do it, and stays SDR when they can't"
+msgstr "Ativa o HDR10 quando o monitor e o cabo conseguem, e continua em SDR quando não"
+
+msgid "Single Devices"
+msgstr "Dispositivos individuais"
+
+msgid "Size"
+msgstr "Tamanho"
+
+msgid "Size and Position"
+msgstr "Tamanho e posição"
+
+msgid "Size on the Desktop"
+msgstr "Tamanho na área de trabalho"
+
+msgid "Slide"
+msgstr "Deslizar"
+
+msgid "Slide Duration"
+msgstr "Duração do deslize"
+
+msgid "Smoke"
+msgstr "Fumaça"
+
+msgid "Sound File, the Built-In One When Empty"
+msgstr "Arquivo de som, o que já vem quando vazio"
+
+msgid "Space around maximized windows, in pixels"
+msgstr "Espaço em volta de janelas maximizadas, em pixels"
+
+msgid "Spell Suggestions"
+msgstr "Sugestões ortográficas"
+
+msgid "Spin"
+msgstr "Girar"
+
+msgid "Split Config Into Files…"
+msgstr "Dividir a configuração em arquivos…"
+
+msgid "Split Into Files"
+msgstr "Dividir em arquivos"
+
+msgid "Split into {count} files in the cfg folder"
+msgstr "Dividida em {count} arquivos na pasta cfg"
+
+msgid "Split the Configuration Into Several Files?"
+msgstr "Dividir a configuração em vários arquivos?"
+
+msgid "Start from nothing"
+msgstr "Começa do zero"
+
+msgid "Started with jff. Write the program first, then its arguments"
+msgstr "Iniciados com o jff. Escreva primeiro o programa e depois os argumentos"
+
+msgid "Starts the apps that were open when jff last ran and puts their windows back on their display and workspace. Read at startup"
+msgstr "Inicia os apps que estavam abertos na última vez que o jff rodou e devolve as janelas ao monitor e à área de trabalho delas. Lido ao iniciar"
+
+msgid "Startup"
+msgstr "Inicialização"
+
+msgid "Stays above the other windows, even a fullscreen one"
+msgstr "Fica acima das outras janelas, até de uma em tela cheia"
+
+msgid "Steam and its games among them"
+msgstr "A Steam e os jogos dela estão entre eles"
+
+msgid "Step in Percent, Optional"
+msgstr "Passo em porcentagem, opcional"
+
+msgid "Stop Apps With a Signal When Freezing Can't"
+msgstr "Parar apps com um sinal quando não dá para congelar"
+
+msgid "Stops oversaturation on wide-gamut monitors"
+msgstr "Evita cores saturadas demais em monitores de gama ampla"
+
+msgid "Stretch"
+msgstr "Esticar"
+
+msgid "Strip"
+msgstr "Faixa"
+
+msgid "Style"
+msgstr "Estilo"
+
+msgid "Success"
+msgstr "Sucesso"
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Super and a key opens a search grid at the text cursor"
+msgstr "Super e uma tecla abrem uma grade de busca no cursor de texto"
+
+msgid "Suspend"
+msgstr "Suspender"
+
+msgid "Swap the left and right buttons"
+msgstr "Troca os botões esquerdo e direito"
+
+msgid "Sweep"
+msgstr "Varredura"
+
+msgid "Switcher and Zoom"
+msgstr "Alternador e zoom"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "System Default"
+msgstr "Padrão do sistema"
+
+msgid "System leaves it to logind. Needs systemd-inhibit and systemctl"
+msgstr "Padrão do sistema usa o logind. Exige systemd-inhibit e systemctl"
+
+msgid "Tab Asking for Attention"
+msgstr "Aba que pede atenção"
+
+msgid "Tab Height"
+msgstr "Altura da aba"
+
+msgid "Tab Width"
+msgstr "Largura da aba"
+
+msgid "Tab of the Focused Window"
+msgstr "Aba da janela em foco"
+
+msgid "Tabs"
+msgstr "Abas"
+
+msgid "Tag"
+msgstr "Etiqueta"
+
+msgid "Take Back the Last Change (Ctrl+Z)"
+msgstr "Desfazer a última alteração (Ctrl+Z)"
+
+msgid "Take the color from the wallpaper"
+msgstr "Usar a cor do papel de parede"
+
+msgid "Takes effect after a restart"
+msgstr "Vale depois de reiniciar"
+
+msgid "Tap Buttons"
+msgstr "Botões do toque"
+
+msgid "Tap and Drag"
+msgstr "Tocar e arrastar"
+
+msgid "Tap and Hold Keys"
+msgstr "Teclas de tocar e segurar"
+
+msgid "Tap and Hold Layers"
+msgstr "Camadas de tocar e segurar"
+
+msgid "Tap to Click"
+msgstr "Tocar para clicar"
+
+msgid "Tap {tap}, hold layer {layer}"
+msgstr "Tocar {tap}, segurar camada {layer}"
+
+msgid "Tap {tap}, hold {hold}"
+msgstr "Tocar {tap}, segurar {hold}"
+
+msgid "Tap, then touch and move to drag"
+msgstr "Toque, depois encoste e mova para arrastar"
+
+msgid "Tells the monitor it's showing a game in fullscreen games"
+msgstr "Avisa ao monitor que ele mostra um jogo, em jogos em tela cheia"
+
+msgid "Template added, set the programs it starts below"
+msgstr "Modelo adicionado, defina abaixo os programas que ele inicia"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Text Helpers"
+msgstr "Auxílios de texto"
+
+msgid "Text Preview"
+msgstr "Prévia do texto"
+
+msgid "Text on the Accent"
+msgstr "Texto sobre o destaque"
+
+msgid "The Freeze Window shortcut minimizes the window first, so a frozen app is out of sight. Unminimizing or maximizing it thaws it"
+msgstr "O atalho Congelar janela minimiza a janela antes, para o app congelado ficar fora de vista. Restaurar ou maximizar a janela descongela o app"
+
+msgid "The app stays open when jff restarts or crashes"
+msgstr "O app continua aberto quando o jff reinicia ou falha"
+
+msgid "The button held for scrolling with While Holding a Button. A numeric code written by hand is kept until this is changed"
+msgstr "O botão segurado para rolar com Segurando um botão. Um código numérico escrito à mão é mantido até você mudar isto"
+
+msgid "The colors of the glass style"
+msgstr "As cores do estilo vidro"
+
+msgid "The config is already split into several files, or there is nothing in it yet"
+msgstr "A configuração já está dividida em vários arquivos, ou ainda não há nada nela"
+
+msgid "The corner a finger starts the swipe in, in pixels, 0 for no touch hot corner"
+msgstr "O canto onde um dedo começa o gesto, em pixels, 0 para não ter canto ativo por toque"
+
+msgid "The display's name. Left alone, the rule is for every display"
+msgstr "O nome do monitor. Sem definir, a regra vale para todos os monitores"
+
+msgid "The first one is used at startup. With more than one, a shortcut from the options switches between them"
+msgstr "O primeiro é usado ao iniciar. Com mais de um, um atalho das opções alterna entre eles"
+
+msgid "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list. A window that changes its title later is checked again for its tag, look and container"
+msgstr "Vale a primeira regra em que a janela se encaixa. Abra o app primeiro para escolher o ID e o título em uma lista. Uma janela que muda de título depois é verificada de novo quanto a etiqueta, aparência e contêiner"
+
+msgid "The first rule that fits a window decides its container. Only the first match line of a rule is shown, any others are left alone"
+msgstr "A primeira regra em que uma janela se encaixa decide o contêiner dela. Só a primeira linha match de uma regra é mostrada, as outras não são alteradas"
+
+msgid "The focused window and what is selected"
+msgstr "A janela em foco e o que está selecionado"
+
+msgid "The jff developers"
+msgstr "Os desenvolvedores do jff"
+
+msgid "The key combination is empty"
+msgstr "A combinação de teclas está vazia"
+
+msgid "The key combination is missing its key, like Alt+Return"
+msgstr "Falta a tecla na combinação, como em Alt+Return"
+
+msgid "The keyboard moves to the window under the pointer"
+msgstr "O teclado vai para a janela sob o ponteiro"
+
+msgid "The layout as it comes"
+msgstr "O layout como ele vem"
+
+msgid "The most frames a second the window is asked to draw, 1 to 1000"
+msgstr "O máximo de quadros por segundo pedido à janela, de 1 a 1000"
+
+msgid "The most that zooming in goes to"
+msgstr "Até onde o zoom pode chegar"
+
+msgid "The name of the app's program"
+msgstr "O nome do programa do app"
+
+msgid "The pointer jumps to a window that gets focus by other means, like Alt+Tab. Use it with Focus Follows Mouse"
+msgstr "O ponteiro pula para uma janela que recebe o foco de outra forma, como com Alt+Tab. Use junto com O foco segue o mouse"
+
+msgid "The rate the window's content is shown at: auto, or a rate from 1 to 1000, like 23.976 or 60"
+msgstr "A taxa em que o conteúdo da janela é mostrado: auto, ou uma taxa de 1 a 1000, como 23.976 ou 60"
+
+msgid "The search box and the grid of apps"
+msgstr "A caixa de busca e a grade de apps"
+
+msgid "The search text appears underlined in the text field"
+msgstr "O texto da busca aparece sublinhado no campo de texto"
+
+msgid "The system has no keyboard models to list"
+msgstr "O sistema não tem modelos de teclado para listar"
+
+msgid "The system has no layouts to list"
+msgstr "O sistema não tem layouts para listar"
+
+msgid "The tag an app set, or one a rule gave the window"
+msgstr "A etiqueta que um app definiu, ou que uma regra deu à janela"
+
+msgid "The theme is an XCursor folder name from ~/.icons or /usr/share/icons, and falls back to $XCURSOR_THEME, then default"
+msgstr "O tema é o nome de uma pasta XCursor de ~/.icons ou /usr/share/icons. Sem definir, usa $XCURSOR_THEME e depois default"
+
+msgid "The window has to fit one of these {n}"
+msgstr "A janela precisa corresponder a uma destas {n}"
+
+msgid "The window has to fit this one too"
+msgstr "A janela precisa corresponder a esta também"
+
+msgid "The window is drawn at this fraction of its size, 0.1 to 2, like 0.67. Use this or Render Resolution, not both"
+msgstr "A janela é desenhada nesta fração do tamanho dela, de 0.1 a 2, como 0.67. Use isto ou Resolução de renderização, não os dois"
+
+msgid "The window keeps its own size instead of tiling"
+msgstr "A janela mantém o próprio tamanho em vez de ficar lado a lado"
+
+msgid "The workspace of that display the window opens on"
+msgstr "A área de trabalho daquele monitor em que a janela abre"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "These Settings Conflict"
+msgstr "Estes ajustes entram em conflito"
+
+msgid "This layout has no variants"
+msgstr "Este layout não tem variantes"
+
+msgid "This rule now keeps {names}"
+msgstr "Esta regra agora mantém {names}"
+
+msgid "Thumbnail Height"
+msgstr "Altura da miniatura"
+
+msgid "Tiled"
+msgstr "Lado a lado"
+
+msgid "Tiling Containers"
+msgstr "Contêineres lado a lado"
+
+msgid "Tiling and Tabs"
+msgstr "Lado a lado e abas"
+
+msgid "Time before a held key repeats, in milliseconds"
+msgstr "Tempo até uma tecla segurada se repetir, em milissegundos"
+
+msgid "Time for one turn, in milliseconds"
+msgstr "Tempo de uma volta, em milissegundos"
+
+msgid "Timeout"
+msgstr "Tempo na tela"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Title Contains"
+msgstr "O título contém"
+
+msgid "Title Doesn't Contain"
+msgstr "O título não contém"
+
+msgid "Title Without"
+msgstr "Título sem"
+
+msgid "Title on the Focused Card"
+msgstr "Título no cartão em foco"
+
+msgid "Title on the Focused Tab"
+msgstr "Título na aba em foco"
+
+msgid "Title on the Others"
+msgstr "Título nos outros"
+
+msgid "Titlebar Height"
+msgstr "Altura da barra de título"
+
+msgid "Titlebar Opacity"
+msgstr "Opacidade da barra de título"
+
+msgid "Titlebar Opacity and Blur need a Titlebar Height"
+msgstr "Opacidade e desfoque da barra de título precisam de Altura da barra de título"
+
+msgid "Tone Mapping"
+msgstr "Mapeamento de tons"
+
+msgid "Top"
+msgstr "Em cima"
+
+msgid "Top-left corner on the shared desktop. Drag the displays above to set it"
+msgstr "Canto superior esquerdo na área de trabalho compartilhada. Arraste os monitores acima para definir"
+
+msgid "Touch Corner Size"
+msgstr "Tamanho do canto para toque"
+
+msgid "Touchpad"
+msgstr "Touchpad"
+
+msgid "Touchscreens"
+msgstr "Telas sensíveis ao toque"
+
+msgid "Trace"
+msgstr "Rastreamento"
+
+msgid "Tracking"
+msgstr "Acompanhamento"
+
+msgid "Try a different search"
+msgstr "Tente uma busca diferente"
+
+msgid "Turn Displays Off After"
+msgstr "Apagar os monitores após"
+
+msgid "Turn Displays Off Separately"
+msgstr "Apagar os monitores separadamente"
+
+msgid "Turn Off This Device"
+msgstr "Desligar este dispositivo"
+
+msgid "Turn Off This Display"
+msgstr "Desligar este monitor"
+
+msgid "Two Fingers"
+msgstr "Dois dedos"
+
+msgid "Typing"
+msgstr "Digitação"
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Unnamed"
+msgstr "Sem nome"
+
+msgid "Unresponsive Windows"
+msgstr "Janelas que não respondem"
+
+msgid "Use Content Brightness"
+msgstr "Usar o brilho do conteúdo"
+
+msgid "Use letters, digits and + only; write symbols as names (comma, minus)"
+msgstr "Use só letras, dígitos e +; escreva símbolos pelo nome em inglês (comma, minus)"
+
+msgid "Used by a window rule"
+msgstr "Usado por uma regra de janela"
+
+msgid "Used by jff's borders, tabs, notices and overview, and by the programs that belong to it, such as jfconnect. A color set for one of those on its own page wins"
+msgstr "Usadas nas bordas, abas, avisos e visão geral do jff, e pelos programas que fazem parte dele, como o jfconnect. Uma cor definida para um deles na própria página vale mais"
+
+msgid "Using Defaults"
+msgstr "Usando os padrões"
+
+msgid "Using the Default Layout"
+msgstr "Usando o layout padrão"
+
+msgid "Using the Defaults"
+msgstr "Usando os padrões"
+
+msgid "Variable Refresh Rate"
+msgstr "Taxa de atualização variável"
+
+msgid "Variant"
+msgstr "Variante"
+
+msgid "Variant of This Layout"
+msgstr "Variante deste layout"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "Wait Before Killing"
+msgstr "Espera antes de encerrar"
+
+msgid "Wallpaper"
+msgstr "Papel de parede"
+
+msgid "Warning"
+msgstr "Aviso"
+
+msgid "What one zoom-in multiplies the zoom by"
+msgstr "Por quanto cada ampliação multiplica o zoom"
+
+msgid "What others see of this window"
+msgstr "O que os outros veem desta janela"
+
+msgid "What the history list shows. Automatic is off with one copy and masked with more"
+msgstr "O que a lista do histórico mostra. Automático é desligado com uma cópia e mascarado com mais"
+
+msgid "Whatever jff uses without one"
+msgstr "O que o jff usa quando não há um"
+
+msgid "Whatever the App Says"
+msgstr "O que o app disser"
+
+msgid "When the screen has stood still for about 15 seconds for good. Apps without Keep Running close, unsaved work too"
+msgstr "Quando a tela fica parada de vez por cerca de 15 segundos. Apps sem Manter em execução fecham, inclusive com trabalho não salvo"
+
+msgid "Where It Opens"
+msgstr "Onde ela abre"
+
+msgid "Where Suggestions Come From"
+msgstr "De onde vêm as sugestões"
+
+msgid "Where the window shows up"
+msgstr "Onde a janela aparece"
+
+msgid "Whether the window is a dialog of another window"
+msgstr "Se a janela é um diálogo de outra janela"
+
+msgid "Whether the window was put back by Restore Apps"
+msgstr "Se a janela foi trazida de volta por Restaurar os apps"
+
+msgid "Which Windows"
+msgstr "Quais janelas"
+
+msgid "Which button one, two and three finger taps press"
+msgstr "Que botão os toques de um, dois e três dedos pressionam"
+
+msgid "Which side of the container the strip of tabs is on"
+msgstr "De que lado do contêiner fica a faixa de abas"
+
+msgid "While Holding a Button"
+msgstr "Segurando um botão"
+
+msgid "While a container has the keyboard, the gaps between its tiles show the wallpaper"
+msgstr "Enquanto um contêiner está com o teclado, os espaços entre as janelas dele mostram o papel de parede"
+
+msgid "White Balance"
+msgstr "Balanço de branco"
+
+msgid "Width and height in pixels"
+msgstr "Largura e altura em pixels"
+
+msgid "Width and height the window is drawn at. Use this or Render Scale, not both"
+msgstr "Largura e altura em que a janela é desenhada. Use isto ou Escala de renderização, não os dois"
+
+msgid "Window Animations"
+msgstr "Animações das janelas"
+
+msgid "Window Background"
+msgstr "Fundo da janela"
+
+msgid "Window Rules"
+msgstr "Regras de janela"
+
+msgid "Window Switcher"
+msgstr "Alternador de janelas"
+
+msgid "Windows"
+msgstr "Janelas"
+
+msgid "Windows that fit go to the container with this name, which starts as tabs or tiled when there is none. Needs a name"
+msgstr "As janelas correspondentes vão para o contêiner com este nome, que começa em abas ou lado a lado quando ainda não existe. Precisa de um nome"
+
+msgid "Windows tiled together again get the arrangement they had, until jff ends"
+msgstr "Janelas que voltam a ficar lado a lado recebem a organização que tinham, até o jff terminar"
+
+msgid "Wine Sees One Display"
+msgstr "O Wine vê um só monitor"
+
+msgid "With Allow Tearing, every fullscreen window that covers a display tears, even if it never asked. Games under Wine don't ask"
+msgstr "Com Permitir tearing, toda janela em tela cheia que cobre um monitor usa tearing, mesmo sem ter pedido. Jogos no Wine não pedem"
+
+msgid "Without a mapping a touchscreen covers the built-in panel, else the first display. One with a name wins over the unnamed one. jff logs the name of every touchscreen at info level"
+msgstr "Sem mapeamento, uma tela sensível ao toque cobre a tela embutida, ou o primeiro monitor. Uma com nome vale mais que a sem nome. O jff registra no log, no nível info, o nome de cada tela sensível ao toque"
+
+msgid "Without a rule a new window joins the container that has the keyboard"
+msgstr "Sem uma regra, uma janela nova entra no contêiner que está com o teclado"
+
+msgid "Word List"
+msgstr "Lista de palavras"
+
+msgid "Word List File"
+msgstr "Arquivo da lista de palavras"
+
+msgid "Workspace"
+msgstr "Área de trabalho"
+
+msgid "Workspace Border"
+msgstr "Borda da área de trabalho"
+
+msgid "Workspace Border Color"
+msgstr "Cor da borda da área de trabalho"
+
+msgid "Workspace Wall"
+msgstr "Mural de áreas de trabalho"
+
+msgid "Workspace {n}"
+msgstr "Área de trabalho {n}"
+
+msgid "Workspaces"
+msgstr "Áreas de trabalho"
+
+msgid "Workspaces on Each Display"
+msgstr "Áreas de trabalho por monitor"
+
+msgid "Write a Log File"
+msgstr "Gravar um arquivo de log"
+
+msgid "Writes what it is doing right now, so nothing changes"
+msgstr "Grava o que ele está usando agora, então nada muda"
+
+msgid "X11 apps, Steam among them, are kept all together, from your next login on"
+msgstr "Apps X11, incluindo a Steam, são mantidos todos juntos, a partir do próximo login"
+
+msgid "XKB names, like us, de or br for the layout, intl for the variant, caps:escape for options"
+msgstr "Nomes XKB, como us, de ou br para o layout, intl para a variante, caps:escape para as opções"
+
+msgid "YUV Color Representation"
+msgstr "Representação de cores YUV"
+
+msgid "Yes"
+msgstr "Sim"
+
+msgid "Your own, or the strongest color of the wallpaper"
+msgstr "A sua própria, ou a cor mais forte do papel de parede"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom Step"
+msgstr "Passo do zoom"
+
+msgid "accents accented letters emoji picker spell spelling grammar suggestions languagetool hunspell dictionary tap hold layer qmk home row"
+msgstr "acentos letras acentuadas emoji seletor ortografia ortográfica corretor gramática sugestões languagetool hunspell dicionário tocar segurar camada"
+
+msgid "all X11 apps"
+msgstr "todos os apps X11"
+
+msgid "always on top"
+msgstr "sempre no topo"
+
+msgid "apply-container-layout"
+msgstr "Aplicar layout de contêiner (apply-container-layout)"
+
+msgid "at most {fps} fps"
+msgstr "no máximo {fps} fps"
+
+msgid "at {x}, {y}"
+msgstr "em {x}, {y}"
+
+msgid "autostart programs commands shell login restore session apps"
+msgstr "iniciar automaticamente programas comandos shell login restaurar sessão apps autostart"
+
+msgid "blur wallpaper animation fade zoom slide layer radius panel corners osd font bell sound beep"
+msgstr "desfoque papel de parede animação esmaecer zoom deslizar camada raio painel cantos fonte campainha som bipe"
+
+msgid "brightness-down"
+msgstr "Diminuir o brilho (brightness-down)"
+
+msgid "brightness-up"
+msgstr "Aumentar o brilho (brightness-up)"
+
+msgid "centered"
+msgstr "centralizada"
+
+msgid "close"
+msgstr "Fechar a janela (close)"
+
+msgid "container {name}"
+msgstr "contêiner {name}"
+
+msgid "container-drag"
+msgstr "Arrastar o contêiner (container-drag)"
+
+msgid "container-eject"
+msgstr "Tirar a janela do contêiner (container-eject)"
+
+msgid "container-grab"
+msgstr "Pegar o contêiner (container-grab)"
+
+msgid "container-next"
+msgstr "Próxima janela do contêiner (container-next)"
+
+msgid "container-prev"
+msgstr "Janela anterior do contêiner (container-prev)"
+
+msgid "container-tabs"
+msgstr "Contêiner em abas (container-tabs)"
+
+msgid "content at {rate} fps"
+msgstr "conteúdo a {rate} fps"
+
+msgid "content: {kind}"
+msgstr "conteúdo: {kind}"
+
+msgid "cursor theme size hide typing pointer tap click scroll natural acceleration speed profile flat adaptive left handed middle emulation device libinput external touchscreen touch map output"
+msgstr "cursor tema tamanho esconder digitar ponteiro tocar clique rolagem natural aceleração velocidade perfil canhoto botão do meio dispositivo externo tela sensível ao toque mapear monitor"
+
+msgid "dialogs"
+msgstr "diálogos"
+
+msgid "drawn at {n}% size"
+msgstr "desenhada em {n}% do tamanho"
+
+msgid "drawn at {w} × {h}"
+msgstr "desenhada em {w} × {h}"
+
+msgid "floating"
+msgstr "flutuante"
+
+msgid "focus-container"
+msgstr "Focar um contêiner (focus-container)"
+
+msgid "focus-monitor"
+msgstr "Focar um monitor (focus-monitor)"
+
+msgid "focus-urgent"
+msgstr "Focar a janela que pede atenção (focus-urgent)"
+
+msgid "forward-key"
+msgstr "Repassar uma tecla (forward-key)"
+
+msgid "fullscreen"
+msgstr "Tela cheia (fullscreen)"
+
+msgid "gaps corners radius border color decorations title bar maximize fill wallpaper accent glow"
+msgstr "espaços cantos raio borda cor decorações barra de título maximizar preencher papel de parede destaque brilho"
+
+msgid "hidden from screen sharing"
+msgstr "escondida do compartilhamento de tela"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "jff Settings"
+msgstr "Configurações do jff"
+
+msgid "jff didn't report any panels. Is jff running?"
+msgstr "O jff não informou nenhum painel. Ele está em execução?"
+
+msgid "jff picks the layout itself. Add one with the plus button to choose"
+msgstr "O jff escolhe o layout sozinho. Adicione um com o botão de mais para escolher"
+
+msgid "jff picks the resolution and the position by itself"
+msgstr "O jff escolhe a resolução e a posição sozinho"
+
+msgid "keeps running if jff restarts"
+msgstr "continua em execução se o jff reiniciar"
+
+msgid "key bindings binds hotkey action spawn show desktop"
+msgstr "teclas atalhos combinações ação executar mostrar área de trabalho"
+
+msgid "keyboard shortcuts"
+msgstr "atalhos de teclado"
+
+msgid "layout layouts language variant xkb options caps lock escape compose switch alt shift model repeat delay num lock hotkeys"
+msgstr "layout layouts idioma variante opções caps lock escape compor trocar alt shift modelo repetição atraso num lock atalhos"
+
+msgid "live spell suggestions"
+msgstr "sugestões ortográficas ao vivo"
+
+msgid "log file level power button suspend gpu render device dpms hang freeze crash restart deadlock"
+msgstr "log registro arquivo nível botão de energia suspender placa de vídeo apagar monitores travar congelar falha reiniciar"
+
+msgid "look style"
+msgstr "visual estilo"
+
+msgid "maximize"
+msgstr "Maximizar (maximize)"
+
+msgid "maximized"
+msgstr "maximizada"
+
+msgid "minimize"
+msgstr "Minimizar (minimize)"
+
+msgid "monitor output resolution mode refresh rate hdr tone map bt2390 knee content metadata sdr white peak icc profile position vrr tearing color management transfer gamma contrast saturation white balance black level shadow gamut luminance game wine"
+msgstr "monitor tela saída resolução modo taxa de atualização hdr mapeamento de tons brilho branco sdr pico perfil icc posição cores gerenciamento gama contraste saturação balanço de branco nível de preto sombras jogo wine"
+
+msgid "move-to-monitor"
+msgstr "Mover para um monitor (move-to-monitor)"
+
+msgid "move-to-scratchpad"
+msgstr "Mover para o rascunho (move-to-scratchpad)"
+
+msgid "move-to-workspace"
+msgstr "Mover para uma área de trabalho (move-to-workspace)"
+
+msgid "move-workspace-to-monitor"
+msgstr "Mover a área de trabalho para um monitor (move-workspace-to-monitor)"
+
+msgid "no config path: JFF_CONFIG, XDG_CONFIG_HOME and HOME are unset"
+msgstr "sem caminho de configuração: JFF_CONFIG, XDG_CONFIG_HOME e HOME não estão definidos"
+
+msgid "not dialogs"
+msgstr "não é diálogo"
+
+msgid "not maximized"
+msgstr "não maximizada"
+
+msgid "not program {name}"
+msgstr "não é o programa {name}"
+
+msgid "not restored windows"
+msgstr "não é janela restaurada"
+
+msgid "not tagged {tag}"
+msgstr "sem a etiqueta {tag}"
+
+msgid "not {app}"
+msgstr "não é {app}"
+
+msgid "on every workspace"
+msgstr "em todas as áreas de trabalho"
+
+msgid "on the pointer's display"
+msgstr "no monitor do ponteiro"
+
+msgid "on {name}"
+msgstr "em {name}"
+
+msgid "overview"
+msgstr "Visão geral (overview)"
+
+msgid "overview workspace wall hot corner search"
+msgstr "visão geral áreas de trabalho mural canto ativo busca"
+
+msgid "power-off"
+msgstr "Desligar o computador (power-off)"
+
+msgid "program {name}"
+msgstr "programa {name}"
+
+msgid "quit"
+msgstr "Encerrar o jff (quit)"
+
+msgid "read as sRGB"
+msgstr "lida como sRGB"
+
+msgid "reload-config"
+msgstr "Recarregar a configuração (reload-config)"
+
+msgid "restored windows"
+msgstr "janelas restauradas"
+
+msgid "sRGB"
+msgstr "sRGB"
+
+msgid "save-container-layout"
+msgstr "Salvar layout do contêiner (save-container-layout)"
+
+msgid "scratchpad"
+msgstr "Rascunho (scratchpad)"
+
+msgid "screenshot-area"
+msgstr "Capturar uma área (screenshot-area)"
+
+msgid "screenshot-fullscreen"
+msgstr "Capturar a tela inteira (screenshot-fullscreen)"
+
+msgid "screenshot-window"
+msgstr "Capturar uma janela (screenshot-window)"
+
+msgid "screenshots clipboard history preview folder pointer"
+msgstr "capturas de tela área de transferência histórico prévia pasta ponteiro"
+
+msgid "show-desktop"
+msgstr "Mostrar a área de trabalho (show-desktop)"
+
+msgid "snap-bottom"
+msgstr "Encaixar embaixo (snap-bottom)"
+
+msgid "snap-left"
+msgstr "Encaixar à esquerda (snap-left)"
+
+msgid "snap-right"
+msgstr "Encaixar à direita (snap-right)"
+
+msgid "snap-top"
+msgstr "Encaixar em cima (snap-top)"
+
+msgid "spawn"
+msgstr "Executar um programa (spawn)"
+
+msgid "spawn-container"
+msgstr "Abrir contêiner (spawn-container)"
+
+msgid "spawn-sh"
+msgstr "Executar um comando do shell (spawn-sh)"
+
+msgid "suspend"
+msgstr "Suspender (suspend)"
+
+msgid "switch-window"
+msgstr "Alternar janelas (switch-window)"
+
+msgid "switch-window-back"
+msgstr "Alternar janelas para trás (switch-window-back)"
+
+msgid "switcher alt tab zoom magnifier band glass"
+msgstr "alternador alt tab zoom lupa faixa vidro"
+
+msgid "tag {tag}"
+msgstr "etiqueta {tag}"
+
+msgid "tagged {tag}"
+msgstr "com a etiqueta {tag}"
+
+msgid "terminal"
+msgstr "Abrir o terminal (terminal)"
+
+msgid "the config was edited outside this window"
+msgstr "a configuração foi editada fora desta janela"
+
+msgid "the jff you have installed doesn't read include lines yet, update jff first"
+msgstr "o jff instalado ainda não lê linhas include, atualize o jff primeiro"
+
+msgid "theme dark light mode accent color palette"
+msgstr "tema escuro claro modo cor de destaque paleta"
+
+msgid "this config is already split, or has nothing to split"
+msgstr "esta configuração já está dividida, ou não tem nada para dividir"
+
+msgid "tiling containers groups tile layout name match app id title tag remember hide behind template spawn run apps group tabs tabbed tab strip urgent bottom snap position"
+msgstr "lado a lado contêineres grupos layout nome corresponder id do app título etiqueta lembrar esconder atrás modelo executar apps agrupar abas faixa urgente embaixo encaixar posição"
+
+msgid "title has “{title}”"
+msgstr "o título contém “{title}”"
+
+msgid "title lacks “{title}”"
+msgstr "o título não contém “{title}”"
+
+msgid "toggle-damage-view"
+msgstr "Mostrar as partes redesenhadas (toggle-damage-view)"
+
+msgid "toggle-freeze"
+msgstr "Congelar janela (toggle-freeze)"
+
+msgid "toggle-pointer-hold"
+msgstr "Alternar a retenção do ponteiro (toggle-pointer-hold)"
+
+msgid "toggle-shortcuts-inhibit"
+msgstr "Alternar o bloqueio de atalhos por apps (toggle-shortcuts-inhibit)"
+
+msgid "toggle-stats"
+msgstr "Mostrar estatísticas (toggle-stats)"
+
+msgid "unminimize"
+msgstr "Restaurar a janela minimizada (unminimize)"
+
+msgid "window rules match app id title tag dialog floating size workspace open display monitor position centered opacity sticky always on top content type game video container titlebar csd blur program process keep alive running restart crash steam x11 hide private screen sharing share calls capture recordings screenshots layer panel launcher notifications"
+msgstr "regras de janela corresponder id do app título etiqueta diálogo flutuante tamanho área de trabalho abrir monitor posição centralizada opacidade sempre no topo tipo de conteúdo jogo vídeo contêiner barra de título desfoque programa processo manter em execução reiniciar falha steam x11 esconder privado compartilhamento de tela chamadas captura gravações capturas painel lançador notificações"
+
+msgid "wlr-randr didn't list any display"
+msgstr "O wlr-randr não listou nenhum monitor"
+
+msgid "workspace"
+msgstr "Área de trabalho (workspace)"
+
+msgid "workspace {n}"
+msgstr "área de trabalho {n}"
+
+msgid "workspace-next"
+msgstr "Próxima área de trabalho (workspace-next)"
+
+msgid "workspace-prev"
+msgstr "Área de trabalho anterior (workspace-prev)"
+
+msgid "workspaces focus follows mouse warp edge drag maximize freeze sigstop close kill unresponsive"
+msgstr "áreas de trabalho foco segue mouse passar borda arrastar maximizar congelar fechar encerrar não responde"
+
+msgid "zoom-in"
+msgstr "Aproximar (zoom-in)"
+
+msgid "zoom-mode-toggle"
+msgstr "Alternar modo de zoom (zoom-mode-toggle)"
+
+msgid "zoom-out"
+msgstr "Afastar (zoom-out)"
+
+msgid "zoom-pan-down"
+msgstr "Mover o zoom para baixo (zoom-pan-down)"
+
+msgid "zoom-pan-left"
+msgstr "Mover o zoom para a esquerda (zoom-pan-left)"
+
+msgid "zoom-pan-right"
+msgstr "Mover o zoom para a direita (zoom-pan-right)"
+
+msgid "zoom-pan-up"
+msgstr "Mover o zoom para cima (zoom-pan-up)"
+
+msgid "zoom-reset"
+msgstr "Zoom normal (zoom-reset)"
+
+msgid "{action} needs a program"
+msgstr "{action} precisa de um programa"
+
+msgid "{action} needs a value"
+msgstr "{action} precisa de um valor"
+
+msgid "{action} takes a step from 1 to 100, or nothing"
+msgstr "{action} aceita um passo de 1 a 100, ou nada"
+
+msgid "{action} takes a workspace number from 1"
+msgstr "{action} precisa do número de uma área de trabalho, a partir de 1"
+
+msgid "{count} apps"
+msgstr "{count} apps"
+
+msgid "{count} remapped keys"
+msgstr "{count} teclas trocadas"
+
+msgid "{count} windows"
+msgstr "{count} janelas"
+
+msgid "{file} already exists, move it away first"
+msgstr "{file} já existe, mova-o antes"
+
+msgid "{file} is included twice"
+msgstr "{file} foi incluído duas vezes"
+
+msgid "{file}: include takes the path of a file, like include \"./cfg/binds.kdl\""
+msgstr "{file}: include precisa do caminho de um arquivo, como include \"./cfg/binds.kdl\""
+
+msgid "{file}: includes are nested more than {depth} deep"
+msgstr "{file}: os includes passam de {depth} níveis"
+
+msgid "{filter} scaling"
+msgstr "escala {filter}"
+
+msgid "{height} px titlebar"
+msgstr "barra de título de {height} px"
+
+msgid "{n}% opaque"
+msgstr "{n}% opaca"
+
+msgid "{output}, workspace {n}"
+msgstr "{output}, área de trabalho {n}"
+
+msgid "{scale} (Custom)"
+msgstr "{scale} (personalizada)"
+
+msgid "{value} (not connected)"
+msgstr "{value} (não conectado)"
+
+msgid "{value} (not running)"
+msgstr "{value} (não está em execução)"
+
+msgid "{verb} ({count} set)"
+msgstr "{verb} ({count} definidas)"
+
+msgid "{w} × {h} (Preferred)"
+msgstr "{w} × {h} (preferida)"
+
+msgid "{w} × {h} at {rate} Hz"
+msgstr "{w} × {h} a {rate} Hz"

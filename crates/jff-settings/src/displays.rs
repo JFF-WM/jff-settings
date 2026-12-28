@@ -12,7 +12,8 @@ use crate::widgets::{build_group_widgets, parse_mode_value, refs};
 use crate::{lists, Ctx};
 use adw::prelude::*;
 use gtk4 as gtk;
-use jff_settings_core::{modes, Arg, JffConfig};
+use jff_settings_core::i18n::tr;
+use jff_settings_core::{modes, trf, Arg, JffConfig};
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -196,9 +197,9 @@ pub fn view(base: &Ctx) -> View {
     let canvas = gtk::Fixed::new();
     canvas.set_hexpand(true);
     canvas.set_size_request(-1, CANVAS_HEIGHT);
-    let empty = gtk::Label::new(Some(
+    let empty = gtk::Label::new(Some(tr(
         "No displays found\nConnect one, or add it by its connector name below",
-    ));
+    )));
     empty.set_justify(gtk::Justification::Center);
     empty.add_css_class("dim-label");
 
@@ -215,7 +216,7 @@ pub fn view(base: &Ctx) -> View {
         row
     };
     let info = adw::PreferencesGroup::new();
-    let size_row = property("Size on the Desktop");
+    let size_row = property(tr("Size on the Desktop"));
     info.add(&size_row);
     let block = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
@@ -286,10 +287,10 @@ pub fn view(base: &Ctx) -> View {
     canvas.add_controller(drag);
 
     let arrange = adw::PreferencesGroup::new();
-    arrange.set_description(Some(
+    arrange.set_description(Some(tr(
         "Drag a display to move it, edges snap together. Click one to edit it",
-    ));
-    let refresh = lists::flat_button("view-refresh-symbolic", "Look for Displays Again");
+    )));
+    let refresh = lists::flat_button("view-refresh-symbolic", tr("Look for Displays Again"));
     {
         let weak = Rc::downgrade(&ui);
         refresh.connect_clicked(move |_| {
@@ -321,7 +322,7 @@ pub fn view(base: &Ctx) -> View {
         for group in build_group_widgets(&groups, &[], &ctx) {
             body.append(&group);
         }
-        stack.add_titled_with_icon(&body, Some(id), title, icon);
+        stack.add_titled_with_icon(&body, Some(id), tr(title), icon);
     }
     let right = layout::column();
     right.append(&layout::switcher(&stack));
@@ -334,14 +335,14 @@ pub fn view(base: &Ctx) -> View {
     let page = layout::scroller(&columns, 1400);
 
     let add_group = adw::PreferencesGroup::new();
-    add_group.set_title("Add a Display");
-    add_group.set_description(Some(
+    add_group.set_title(tr("Add a Display"));
+    add_group.set_description(Some(tr(
         "For a display that isn't connected right now, like one on a dock",
-    ));
+    )));
     // displays wlr-randr lists that have no block in the config yet
     let found = adw::ActionRow::new();
-    found.set_title("Add a Connected Display");
-    found.set_subtitle("Writes what it is doing right now, so nothing changes");
+    found.set_title(tr("Add a Connected Display"));
+    found.set_subtitle(tr("Writes what it is doing right now, so nothing changes"));
     let found_list = gtk::Box::new(gtk::Orientation::Vertical, 2);
     found_list.set_margin_top(6);
     found_list.set_margin_bottom(6);
@@ -359,14 +360,14 @@ pub fn view(base: &Ctx) -> View {
         });
     }
     let found_button = gtk::MenuButton::new();
-    found_button.set_label("Add…");
+    found_button.set_label(tr("Add…"));
     found_button.set_valign(gtk::Align::Center);
     found_button.add_css_class("suggested-action");
     found_button.set_popover(Some(&found_popover));
     found.add_suffix(&found_button);
     add_group.add(&found);
 
-    let add = lists::entry("Connector Name, for example DP-2");
+    let add = lists::entry(tr("Connector Name, for example DP-2"));
     {
         let weak = Rc::downgrade(&ui);
         add.connect_apply(move |row| {
@@ -440,9 +441,9 @@ impl Ui {
         };
         if missing.is_empty() {
             let text = if self.screens.borrow().is_empty() {
-                "wlr-randr didn't list any display"
+                tr("wlr-randr didn't list any display")
             } else {
-                "Every connected display is already in the config"
+                tr("Every connected display is already in the config")
             };
             let label = gtk::Label::new(Some(text));
             label.add_css_class("dim-label");
@@ -626,9 +627,9 @@ impl Ui {
                 None => detected.is_none_or(|d| d.enabled),
             };
             let caption = if !enabled {
-                "Off".to_owned()
+                tr("Off").to_owned()
             } else if detected.is_none() {
-                "Not connected".to_owned()
+                tr("Not connected").to_owned()
             } else {
                 let mut text = format!("{mode_w} × {mode_h}");
                 if let Some(r) = refresh {
@@ -697,8 +698,8 @@ impl Ui {
         let detected = screens.iter().find(|d| d.name == name);
         let model = match detected {
             Some(d) if !d.description.is_empty() => d.description.clone(),
-            Some(_) => "Connected".to_owned(),
-            None => "Not connected right now".to_owned(),
+            Some(_) => tr("Connected").to_owned(),
+            None => tr("Not connected right now").to_owned(),
         };
         self.info.set_title(&escape(&item.name));
         self.info.set_description(Some(&escape(&model)));
@@ -885,13 +886,17 @@ impl Ui {
         let row = adw::ActionRow::new();
         let button;
         if connected {
-            row.set_title("Reset This Display");
-            row.set_subtitle("Removes its custom settings, jff goes back to its defaults");
-            button = gtk::Button::with_label("Reset");
+            row.set_title(tr("Reset This Display"));
+            row.set_subtitle(tr(
+                "Removes its custom settings, jff goes back to its defaults",
+            ));
+            button = gtk::Button::with_label(tr("Reset"));
         } else {
-            row.set_title("Delete This Display");
-            row.set_subtitle("It isn't connected. Removes its settings from the config for good");
-            button = gtk::Button::with_label("Delete…");
+            row.set_title(tr("Delete This Display"));
+            row.set_subtitle(tr(
+                "It isn't connected. Removes its settings from the config for good",
+            ));
+            button = gtk::Button::with_label(tr("Delete…"));
         }
         button.set_valign(gtk::Align::Center);
         button.add_css_class("destructive-action");
@@ -925,10 +930,12 @@ impl Ui {
         let window = button.root().and_then(|r| r.downcast::<gtk::Window>().ok());
         let dialog = adw::MessageDialog::new(
             window.as_ref(),
-            Some(&format!("Delete {name}?")),
-            Some("Its settings are removed from the config. This can't be undone."),
+            Some(&trf!("Delete {name}?", name = name)),
+            Some(tr(
+                "Its settings are removed from the config. This can't be undone.",
+            )),
         );
-        dialog.add_responses(&[("cancel", "Cancel"), ("delete", "Delete")]);
+        dialog.add_responses(&[("cancel", tr("Cancel")), ("delete", tr("Delete"))]);
         dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -951,7 +958,7 @@ impl Ui {
         detected: Option<&modes::Display>,
     ) -> adw::PreferencesGroup {
         let group = adw::PreferencesGroup::new();
-        group.set_title("Using the Defaults");
+        group.set_title(tr("Using the Defaults"));
 
         let property = |title: &str, value: &str| {
             let row = adw::ActionRow::new();
@@ -964,22 +971,27 @@ impl Ui {
         if let Some(d) = detected {
             if let Some(m) = d.current() {
                 group.add(&property(
-                    "Current Mode",
-                    &format!("{} × {} at {} Hz", m.width, m.height, m.refresh),
+                    tr("Current Mode"),
+                    &trf!(
+                        "{w} × {h} at {rate} Hz",
+                        w = m.width,
+                        h = m.height,
+                        rate = m.refresh
+                    ),
                 ));
             }
             if let Some((x, y)) = d.position {
-                group.add(&property("Position", &format!("{x}, {y}")));
+                group.add(&property(tr("Position"), &format!("{x}, {y}")));
             }
         }
 
         // a connected display is never deleted, but it can be switched off without customizing it
         if let Some(d) = detected {
             let off = adw::SwitchRow::new();
-            off.set_title("Turn Off This Display");
-            off.set_subtitle(
+            off.set_title(tr("Turn Off This Display"));
+            off.set_subtitle(tr(
                 "It stays connected but shows nothing. This also adds it to the config",
-            );
+            ));
             off.set_active(!d.enabled);
             let (weak, d) = (Rc::downgrade(self), d.clone());
             off.connect_active_notify(move |r| {
@@ -997,9 +1009,9 @@ impl Ui {
         }
 
         let row = adw::ActionRow::new();
-        row.set_title("Using Defaults");
-        row.set_subtitle("jff picks the resolution and the position by itself");
-        let button = gtk::Button::with_label("Customize");
+        row.set_title(tr("Using Defaults"));
+        row.set_subtitle(tr("jff picks the resolution and the position by itself"));
+        let button = gtk::Button::with_label(tr("Customize"));
         button.set_valign(gtk::Align::Center);
         button.add_css_class("suggested-action");
         {

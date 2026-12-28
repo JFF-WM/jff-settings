@@ -6,6 +6,8 @@
 //! Capitalization follows the GNOME HIG: Title Case for pages, groups and row titles,
 //! sentence case (no final period) for subtitles.
 
+use jff_settings_core::i18n::tr;
+
 pub enum Kind {
     /// Whole number in min..=max. `default` is used when the key is missing, `block_default`
     /// when the parent block exists but the key doesn't (`border { }` alone is a 2px border,
@@ -158,6 +160,20 @@ pub struct Page {
     pub body: Body,
 }
 
+/// The words as the user sees them, and in English, the way most guides have them.
+fn words_of(texts: &[&'static str]) -> String {
+    let mut out = String::new();
+    for text in texts {
+        out.push_str(text);
+        out.push(' ');
+        if tr(text) != *text {
+            out.push_str(tr(text));
+            out.push(' ');
+        }
+    }
+    out
+}
+
 fn group_text(text: &mut String, g: &Group) {
     for word in [g.title]
         .into_iter()
@@ -165,14 +181,14 @@ fn group_text(text: &mut String, g: &Group) {
         .chain(g.lists.iter().map(|l| l.title))
     {
         text.push(' ');
-        text.push_str(word);
+        text.push_str(&words_of(&[word]));
     }
 }
 
 impl Tab {
     /// Lowercase text the search looks through.
     pub fn search_text(&self) -> String {
-        let mut text = format!("{} {}", self.title, self.keywords);
+        let mut text = words_of(&[self.title, self.keywords]);
         for section in self.columns.iter().flatten() {
             if let Section::Rows(groups) | Section::At(_, groups) = section {
                 groups.iter().for_each(|g| group_text(&mut text, g));
@@ -184,7 +200,7 @@ impl Tab {
 
 impl Page {
     pub fn search_text(&self) -> String {
-        let mut text = format!("{} {}", self.title, self.keywords).to_lowercase();
+        let mut text = words_of(&[self.title, self.keywords]).to_lowercase();
         match &self.body {
             Body::Tabs(tabs) => {
                 for tab in tabs {

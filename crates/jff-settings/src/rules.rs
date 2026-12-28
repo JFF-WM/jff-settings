@@ -14,7 +14,8 @@ use crate::widgets::{build_row, clear, read_arg, refs, text_entry, write_arg};
 use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
-use jff_settings_core::{ipc, modes, Arg, JffConfig};
+use jff_settings_core::i18n::tr;
+use jff_settings_core::{ipc, modes, trf, Arg, JffConfig};
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -47,7 +48,7 @@ pub(crate) fn picker_popover(
 ) -> gtk::Popover {
     let popover = gtk::Popover::new();
     let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some("Search"));
+    search.set_placeholder_text(Some(tr("Search")));
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
     list.add_css_class("navigation-sidebar");
@@ -165,7 +166,11 @@ fn app_suggestions() -> Vec<Suggestion> {
             .take(2)
             .collect();
         let subtitle = if titles.is_empty() {
-            format!("{count} window{}", if count == 1 { "" } else { "s" })
+            if count == 1 {
+                tr("1 window").to_owned()
+            } else {
+                trf!("{count} windows", count = count)
+            }
         } else {
             titles.join(", ")
         };
@@ -186,8 +191,8 @@ fn process_suggestions() -> Vec<Suggestion> {
     }
     out.push(suggestion(
         X11_PROGRAM,
-        "All X11 Apps",
-        "Steam and its games among them",
+        tr("All X11 Apps"),
+        tr("Steam and its games among them"),
     ));
     out
 }
@@ -219,7 +224,7 @@ fn tag_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
                 out.push(suggestion(
                     &tag,
                     &tag,
-                    &format!("On a window of {}", window.app_id),
+                    &trf!("On a window of {app}", app = window.app_id),
                 ));
             }
         }
@@ -231,7 +236,7 @@ fn tag_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
             .filter(|t| !t.is_empty())
         {
             if !out.iter().any(|s| s.value == tag) {
-                out.push(suggestion(&tag, &tag, "Given by a window rule"));
+                out.push(suggestion(&tag, &tag, tr("Given by a window rule")));
             }
         }
     }
@@ -255,17 +260,20 @@ fn container_suggestions(cfg: &JffConfig) -> Vec<Suggestion> {
             Some(Arg::Str(name)) => Some(name.clone()),
             _ => None,
         };
-        add(name, "A container template");
+        add(name, tr("A container template"));
     }
     for i in 0..cfg.count(&[], "container-rule") {
         let node = format!("container-rule#{i}");
-        add(cfg.get_str(&[node.as_str(), "name"]), "A container rule");
+        add(
+            cfg.get_str(&[node.as_str(), "name"]),
+            tr("A container rule"),
+        );
     }
     for i in 0..cfg.count(&[], "window-rule") {
         let node = format!("window-rule#{i}");
         add(
             cfg.get_str(&[node.as_str(), "open-in-container"]),
-            "Used by a window rule",
+            tr("Used by a window rule"),
         );
     }
     out
@@ -304,20 +312,20 @@ fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) 
     };
     let (tooltip, empty) = match base {
         "app-id" => (
-            "Pick an App",
-            "No open windows to pick from. Open the app first, or type its app id",
+            tr("Pick an App"),
+            tr("No open windows to pick from. Open the app first, or type its app id"),
         ),
         "title" => (
-            "Pick a Window Title",
-            "No open window to take a title from. Open the app first, or type it",
+            tr("Pick a Window Title"),
+            tr("No open window to take a title from. Open the app first, or type it"),
         ),
         "process" => (
-            "Pick a Program",
-            "No open windows to pick from. Open the app first, or type the name of its program",
+            tr("Pick a Program"),
+            tr("No open windows to pick from. Open the app first, or type the name of its program"),
         ),
         _ => (
-            "Pick a Tag",
-            "No tags yet. Type one, or give a window a tag with a rule",
+            tr("Pick a Tag"),
+            tr("No tags yet. Type one, or give a window a tag with a rule"),
         ),
     };
     let target = row.clone();
@@ -336,14 +344,14 @@ fn match_entry_at(ctx: &Ctx, path: Vec<String>, key: &'static str, title: &str) 
 /// too.
 pub(crate) fn match_rows(ctx: &Ctx, node: &str) -> Vec<gtk::Widget> {
     vec![
-        match_entry(ctx, node, "app-id", "App").upcast(),
-        match_entry(ctx, node, "title", "Title Contains").upcast(),
-        match_entry(ctx, node, "tag", "Tag").upcast(),
-        match_entry(ctx, node, "process", "Program").upcast(),
-        match_entry(ctx, node, "not-app-id", "Not This App").upcast(),
-        match_entry(ctx, node, "not-title", "Title Doesn't Contain").upcast(),
-        match_entry(ctx, node, "not-tag", "Doesn't Have Tag").upcast(),
-        match_entry(ctx, node, "not-process", "Not This Program").upcast(),
+        match_entry(ctx, node, "app-id", tr("App")).upcast(),
+        match_entry(ctx, node, "title", tr("Title Contains")).upcast(),
+        match_entry(ctx, node, "tag", tr("Tag")).upcast(),
+        match_entry(ctx, node, "process", tr("Program")).upcast(),
+        match_entry(ctx, node, "not-app-id", tr("Not This App")).upcast(),
+        match_entry(ctx, node, "not-title", tr("Title Doesn't Contain")).upcast(),
+        match_entry(ctx, node, "not-tag", tr("Doesn't Have Tag")).upcast(),
+        match_entry(ctx, node, "not-process", tr("Not This Program")).upcast(),
     ]
 }
 
@@ -365,7 +373,7 @@ fn match_key(key: &str) -> Option<&'static str> {
 // the `any { }` of a rule
 
 /// The lines an alternative of `any { }` is edited with, and what each is called.
-const ALTERNATIVE_ROWS: [(&str, &str); 8] = [
+pub(crate) const ALTERNATIVE_ROWS: [(&str, &str); 8] = [
     ("app-id", "App"),
     ("title", "Title Contains"),
     ("tag", "Tag"),
@@ -417,38 +425,38 @@ fn match_phrases(cfg: &JffConfig, path: &[&str]) -> Vec<String> {
         out.push(app);
     }
     if let Some(app) = text("not-app-id") {
-        out.push(format!("not {app}"));
+        out.push(trf!("not {app}", app = app));
     }
     if let Some(title) = text("title") {
-        out.push(format!("title has “{title}”"));
+        out.push(trf!("title has “{title}”", title = title));
     }
     if let Some(title) = text("not-title") {
-        out.push(format!("title lacks “{title}”"));
+        out.push(trf!("title lacks “{title}”", title = title));
     }
     if let Some(tag) = text("tag") {
-        out.push(format!("tagged {tag}"));
+        out.push(trf!("tagged {tag}", tag = tag));
     }
     if let Some(tag) = text("not-tag") {
-        out.push(format!("not tagged {tag}"));
+        out.push(trf!("not tagged {tag}", tag = tag));
     }
     if let Some(name) = text("process") {
         out.push(if name == X11_PROGRAM {
             "X11 apps".to_owned()
         } else {
-            format!("program {name}")
+            trf!("program {name}", name = name)
         });
     }
     if let Some(name) = text("not-process") {
-        out.push(format!("not program {name}"));
+        out.push(trf!("not program {name}", name = name));
     }
     match cfg.get_prop(path, "dialog") {
-        Some(Arg::Bool(true)) => out.push("dialogs".to_owned()),
-        Some(Arg::Bool(false)) => out.push("not dialogs".to_owned()),
+        Some(Arg::Bool(true)) => out.push(tr("dialogs").to_owned()),
+        Some(Arg::Bool(false)) => out.push(tr("not dialogs").to_owned()),
         _ => {}
     }
     match cfg.get_prop(path, "restored") {
-        Some(Arg::Bool(true)) => out.push("restored windows".to_owned()),
-        Some(Arg::Bool(false)) => out.push("not restored windows".to_owned()),
+        Some(Arg::Bool(true)) => out.push(tr("restored windows").to_owned()),
+        Some(Arg::Bool(false)) => out.push(tr("not restored windows").to_owned()),
         _ => {}
     }
     out
@@ -458,7 +466,7 @@ fn alternative_title(cfg: &JffConfig, node: &str, index: usize) -> String {
     let at = format!("match#{index}");
     let phrases = match_phrases(cfg, &[node, "any", at.as_str()]);
     if phrases.is_empty() {
-        "Empty Alternative".to_owned()
+        tr("Empty Alternative").to_owned()
     } else {
         phrases.join(" + ")
     }
@@ -468,7 +476,7 @@ fn alternative_title(cfg: &JffConfig, node: &str, index: usize) -> String {
 pub(crate) fn any_section(base: &Ctx, node: &str) -> gtk::Widget {
     let expander = adw::ExpanderRow::new();
     expander.set_use_markup(false);
-    expander.set_title("Or Any of These");
+    expander.set_title(tr("Or Any of These"));
     let state = Rc::new(Alternatives {
         node: node.to_owned(),
         expander: expander.clone(),
@@ -515,14 +523,18 @@ fn fill_alternatives(state: &Rc<Alternatives>) {
 
     let add_row = adw::ActionRow::new();
     add_row.set_use_markup(false);
-    add_row.set_title("Add an Alternative");
-    add_row.set_subtitle("Pick one of the open apps, or start empty");
+    add_row.set_title(tr("Add an Alternative"));
+    add_row.set_subtitle(tr("Pick one of the open apps, or start empty"));
     let add = picker_button(
         "list-add-symbolic",
-        "Add an Alternative",
+        tr("Add an Alternative"),
         "",
         Rc::new(|| {
-            let mut all = vec![suggestion("", "Empty Alternative", "Start from nothing")];
+            let mut all = vec![suggestion(
+                "",
+                tr("Empty Alternative"),
+                tr("Start from nothing"),
+            )];
             all.extend(app_suggestions());
             all
         }),
@@ -544,17 +556,17 @@ fn alternative_row(state: &Rc<Alternatives>, ctx: &Ctx, index: usize) -> adw::Ex
     let row = adw::ExpanderRow::new();
     row.set_use_markup(false);
     row.set_title(&alternative_title(&ctx.cfg.borrow(), &state.node, index));
-    row.set_subtitle(if index == 0 { "One of" } else { "Or" });
+    row.set_subtitle(if index == 0 { tr("One of") } else { tr("Or") });
     // the empty one that was just added starts unfolded
     row.set_expanded(index >= state.shown.get());
     let path = alternative_path(&state.node, index);
     for (key, title) in ALTERNATIVE_ROWS {
-        row.add_row(&match_entry_at(ctx, path.clone(), key, title));
+        row.add_row(&match_entry_at(ctx, path.clone(), key, tr(title)));
     }
     let remove_row = adw::ActionRow::new();
     remove_row.set_use_markup(false);
-    remove_row.set_title("Remove This Alternative");
-    let remove = trash_button("Remove This Alternative");
+    remove_row.set_title(tr("Remove This Alternative"));
+    let remove = trash_button(tr("Remove This Alternative"));
     {
         let (state, ctx) = (state.clone(), ctx.clone());
         remove.connect_clicked(move |_| {
@@ -637,9 +649,9 @@ fn describe_alternatives(state: &Rc<Alternatives>) {
     state
         .expander
         .set_subtitle(&match alternative_count(&cfg, &state.node) {
-            0 => "None. The rule fits whatever its other lines fit".to_owned(),
-            1 => "The window has to fit this one too".to_owned(),
-            n => format!("The window has to fit one of these {n}"),
+            0 => tr("None. The rule fits whatever its other lines fit").to_owned(),
+            1 => tr("The window has to fit this one too").to_owned(),
+            n => trf!("The window has to fit one of these {n}", n = n),
         });
 }
 
@@ -654,9 +666,9 @@ fn display_row(ctx: &Ctx, root: &[String]) -> gtk::Widget {
         ctx,
         path,
         None,
-        "Display",
-        "Where the window shows up",
-        "Default",
+        tr("Display"),
+        tr("Where the window shows up"),
+        tr("Default"),
         true,
     )
     .upcast()
@@ -678,7 +690,7 @@ pub(crate) fn output_combo(
     if pointer {
         items.push((
             Some("pointer".to_owned()),
-            "Display With the Pointer".to_owned(),
+            tr("Display With the Pointer").to_owned(),
         ));
     }
     let mut add = |name: &str, label: String| {
@@ -719,7 +731,10 @@ pub(crate) fn output_combo(
         Some(value) => match items.iter().position(|(v, _)| v.as_deref() == Some(value)) {
             Some(i) => i,
             None => {
-                items.push((Some(value.clone()), format!("{value} (not connected)")));
+                items.push((
+                    Some(value.clone()),
+                    trf!("{value} (not connected)", value = value),
+                ));
                 items.len() - 1
             }
         },
@@ -763,8 +778,8 @@ fn container_row(ctx: &Ctx, root: &[String], title: &str) -> gtk::Widget {
     let target = row.clone();
     row.add_suffix(&picker_button(
         "view-list-symbolic",
-        "Pick a Container",
-        "No containers yet. Type a name, the window starts a container with it. Needs Tiling Containers",
+        tr("Pick a Container"),
+        tr("No containers yet. Type a name, the window starts a container with it. Needs Tiling Containers"),
         source,
         Rc::new(move |value: &str| target.set_text(value)),
     ));
@@ -775,10 +790,10 @@ fn field_row(field: &Field, root: &[String], ctx: &Ctx) -> gtk::Widget {
     match (field.path, field.prop) {
         (["match"], Some(key)) if match_key(key).is_some() => {
             let key = match_key(key).unwrap_or("tag");
-            match_entry(ctx, &root[0], key, field.title).upcast()
+            match_entry(ctx, &root[0], key, tr(field.title)).upcast()
         }
         (["open-on-output"], None) => display_row(ctx, root),
-        (["open-in-container"], None) => container_row(ctx, root, field.title),
+        (["open-in-container"], None) => container_row(ctx, root, tr(field.title)),
         _ => build_row(field, root, ctx, None).0,
     }
 }
@@ -803,100 +818,98 @@ fn summary(cfg: &JffConfig, node: &str) -> (String, String) {
     match alternatives.as_slice() {
         [] => {}
         [one] => who.push(one.clone()),
-        many => who.push(format!("({})", many.join(" or "))),
+        many => who.push(format!("({})", many.join(tr(" or ")))),
     }
     let title = if who.is_empty() {
-        "Every Window".to_owned()
+        tr("Every Window").to_owned()
     } else {
         who.join(", ")
     };
 
     let mut does: Vec<String> = Vec::new();
     match cfg.get_str(&[node, "open-on-output"]).as_deref() {
-        Some("pointer") => does.push("on the pointer's display".to_owned()),
-        Some(name) if !name.is_empty() => does.push(format!("on {name}")),
+        Some("pointer") => does.push(tr("on the pointer's display").to_owned()),
+        Some(name) if !name.is_empty() => does.push(trf!("on {name}", name = name)),
         _ => {}
     }
     if let Some(n) = cfg.get_int(&[node, "open-workspace"]) {
-        does.push(format!("workspace {n}"));
+        does.push(trf!("workspace {n}", n = n));
     }
     if let Some(name) = cfg
         .get_str(&[node, "open-in-container"])
         .filter(|n| !n.is_empty())
     {
-        does.push(format!("container {name}"));
+        does.push(trf!("container {name}", name = name));
     }
     if cfg.has(&[node, "open-maximized"]) {
         does.push(if cfg.flag(&[node, "open-maximized"], true) {
-            "maximized".to_owned()
+            tr("maximized").to_owned()
         } else {
-            "not maximized".to_owned()
+            tr("not maximized").to_owned()
         });
     }
     if let [Arg::Int(w), Arg::Int(h)] = cfg.args(&[node, "open-size"]).as_slice() {
         does.push(format!("{w} × {h}"));
     }
     if let [Arg::Int(x), Arg::Int(y)] = cfg.args(&[node, "open-position"]).as_slice() {
-        does.push(format!("at {x}, {y}"));
+        does.push(trf!("at {x}, {y}", x = x, y = y));
     }
     for (key, text) in [
-        ("open-centered", "centered"),
-        ("floating", "floating"),
-        ("always-on-top", "always on top"),
-        ("sticky", "on every workspace"),
-        ("hide-from-capture", "hidden from screen sharing"),
-        ("live-suggest", "live spell suggestions"),
-        ("keep-alive", "keeps running if jff restarts"),
+        ("open-centered", tr("centered")),
+        ("floating", tr("floating")),
+        ("always-on-top", tr("always on top")),
+        ("sticky", tr("on every workspace")),
+        ("hide-from-capture", tr("hidden from screen sharing")),
+        ("live-suggest", tr("live spell suggestions")),
+        ("keep-alive", tr("keeps running if jff restarts")),
     ] {
         if pretty_flag(cfg, node, key) {
             does.push(text.to_owned());
         }
     }
     if let Some(opacity) = cfg.get_float(&[node, "opacity"]) {
-        does.push(format!("{}% opaque", (opacity * 100.0).round() as i64));
+        does.push(trf!("{n}% opaque", n = (opacity * 100.0).round()));
     }
     if let Some(height) = cfg.get_int(&[node, "csd-height"]) {
-        does.push(format!("{height} px titlebar"));
+        does.push(trf!("{height} px titlebar", height = height));
     }
     if let [Arg::Int(w), Arg::Int(h)] = cfg.args(&[node, "scale-resolution"]).as_slice() {
-        does.push(format!("drawn at {w} × {h}"));
+        does.push(trf!("drawn at {w} × {h}", w = w, h = h));
     }
     if let Some(factor) = cfg.get_float(&[node, "scale-factor"]) {
-        does.push(format!(
-            "drawn at {}% size",
-            (factor * 100.0).round() as i64
-        ));
+        does.push(trf!("drawn at {n}% size", n = (factor * 100.0).round()));
     }
     if let Some(filter) = cfg.get_str(&[node, "scale-filter"]) {
-        does.push(format!("{filter} scaling"));
+        does.push(trf!("{filter} scaling", filter = filter));
     }
     if let Some(fps) = cfg.get_int(&[node, "fps-limit"]) {
-        does.push(format!("at most {fps} fps"));
+        does.push(trf!("at most {fps} fps", fps = fps));
     }
     if let Some(rate) = cfg
         .get_str(&[node, "content-frame-rate"])
         .filter(|r| !r.is_empty())
     {
-        does.push(format!("content at {rate} fps"));
+        does.push(trf!("content at {rate} fps", rate = rate));
     }
     if let Some(kind) = cfg.get_str(&[node, "content-type"]) {
-        does.push(format!("content: {kind}"));
+        does.push(trf!("content: {kind}", kind = kind));
     }
     if let Some(tag) = cfg.get_str(&[node, "tag"]).filter(|t| !t.is_empty()) {
-        does.push(format!("tag {tag}"));
+        does.push(trf!("tag {tag}", tag = tag));
     }
     if let Some(n) = cfg.get_int(&[node, "sdr-white"]) {
-        does.push(format!("SDR white {n}"));
+        does.push(trf!("SDR white {n}", n = n));
     }
     if cfg.has(&[node, "sdr"]) && cfg.flag(&[node, "sdr"], true) {
-        does.push("read as sRGB".to_owned());
+        does.push(tr("read as sRGB").to_owned());
     }
     let subtitle = if does.is_empty() {
-        "Does nothing yet".to_owned()
+        tr("Does nothing yet").to_owned()
     } else {
         let mut text = does.join(" · ");
-        if let Some(first) = text.get(..1) {
-            text = format!("{}{}", first.to_uppercase(), &text[1..]);
+        // by letter: the first one can be more than a byte, like in “até”
+        if let Some(first) = text.chars().next() {
+            text = format!("{}{}", first.to_uppercase(), &text[first.len_utf8()..]);
         }
         text
     };
@@ -966,8 +979,9 @@ fn programs(cfg: &JffConfig, node: &str, running: &Running) -> Result<Vec<String
     let mut out: Vec<String> = Vec::new();
     for app in asked(cfg, node, "app-id") {
         let Some((_, program)) = running.iter().find(|(id, _)| *id == app) else {
-            return Err(format!(
-                "Open {app} first, so its program can be found, or type it under Program"
+            return Err(trf!(
+                "Open {app} first, so its program can be found, or type it under Program",
+                app = app
             ));
         };
         if !out.contains(program) {
@@ -975,7 +989,7 @@ fn programs(cfg: &JffConfig, node: &str, running: &Running) -> Result<Vec<String
         }
     }
     if out.is_empty() {
-        return Err("Pick the Program to keep running first".to_owned());
+        return Err(tr("Pick the Program to keep running first").to_owned());
     }
     Ok(out)
 }
@@ -993,7 +1007,13 @@ fn kept_elsewhere(cfg: &JffConfig, node: &str, programs: &[String]) -> bool {
 fn program_names(programs: &[String]) -> String {
     let names: Vec<&str> = programs
         .iter()
-        .map(|p| if p == X11_PROGRAM { "all X11 apps" } else { p })
+        .map(|p| {
+            if p == X11_PROGRAM {
+                tr("all X11 apps")
+            } else {
+                p
+            }
+        })
         .collect();
     names.join(", ")
 }
@@ -1036,12 +1056,15 @@ fn keep_running(
         write_programs(cfg, node, &programs);
         return Ok((
             node.to_owned(),
-            Some(format!("This rule now keeps {names}")),
+            Some(trf!("This rule now keeps {names}", names = names)),
         ));
     }
     let new = format!("window-rule#{}", cfg.add(&[], "window-rule", &[]));
     write_programs(cfg, &new, &programs);
-    Ok((new, Some(format!("Added a rule that keeps {names}"))))
+    Ok((
+        new,
+        Some(trf!("Added a rule that keeps {names}", names = names)),
+    ))
 }
 
 /// The switch for it. `show` rebuilds the list with that rule open.
@@ -1061,13 +1084,16 @@ fn keep_row(
     if !on && !found.is_empty() && kept_elsewhere(&ctx.cfg.borrow(), node, &found) {
         row.set_active(true);
         row.set_sensitive(false);
-        row.set_subtitle(&format!("Another rule keeps {}", program_names(&found)));
+        row.set_subtitle(&trf!(
+            "Another rule keeps {names}",
+            names = program_names(&found)
+        ));
         return row.upcast();
     }
     row.set_subtitle(if found.iter().any(|p| p == X11_PROGRAM) {
-        "X11 apps, Steam among them, are kept all together, from your next login on"
+        tr("X11 apps, Steam among them, are kept all together, from your next login on")
     } else {
-        "Only for apps opened after this is on"
+        tr("Only for apps opened after this is on")
     });
     let (ctx, node) = (ctx.clone(), node.to_owned());
     row.connect_active_notify(move |row| {
@@ -1100,10 +1126,10 @@ fn keep_row(
 fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
     if pretty_flag(cfg, node, "keep-alive") && !by_program_only(cfg, node) {
         return Some(if asks_for_window(cfg, node, &WINDOW_KEYS) {
-            "Keep Running goes by the Program, it can't have anything else under Which Windows"
+            tr("Keep Running goes by the Program, it can't have anything else under Which Windows")
                 .to_owned()
         } else {
-            "Pick the Program to keep running".to_owned()
+            tr("Pick the Program to keep running").to_owned()
         });
     }
     let floating = pretty_flag(cfg, node, "floating");
@@ -1117,7 +1143,7 @@ fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
     let factor = cfg.has(&[node, "scale-factor"]);
     if resolution && factor {
         return Some(
-            "Render Resolution and Render Scale both say the render size, use one".to_owned(),
+            tr("Render Resolution and Render Scale both say the render size, use one").to_owned(),
         );
     }
     if !resolution
@@ -1127,33 +1153,36 @@ fn conflict(cfg: &JffConfig, node: &str) -> Option<String> {
             .any(|key| cfg.has(&[node, *key]))
     {
         return Some(
-            "Aspect Ratio, Scaling Filter and Sharpness need a Render Resolution or Render Scale"
+            tr("Aspect Ratio, Scaling Filter and Sharpness need a Render Resolution or Render Scale")
                 .to_owned(),
         );
     }
     if !cfg.has(&[node, "csd-height"])
         && (cfg.has(&[node, "csd-opacity"]) || pretty_flag(cfg, node, "csd-blur"))
     {
-        return Some("Titlebar Opacity and Blur need a Titlebar Height".to_owned());
+        return Some(tr("Titlebar Opacity and Blur need a Titlebar Height").to_owned());
     }
     if floating && maximized {
-        return Some("Floating and Open Maximized ask for opposite things".to_owned());
+        return Some(tr("Floating and Open Maximized ask for opposite things").to_owned());
     }
     if floating && container {
-        return Some("Floating and Open in Container ask for opposite things".to_owned());
+        return Some(tr("Floating and Open in Container ask for opposite things").to_owned());
     }
     if position && centered {
-        return Some("Open Position and Open Centered both say where the window goes".to_owned());
+        return Some(
+            tr("Open Position and Open Centered both say where the window goes").to_owned(),
+        );
     }
     if (position || centered) && maximized {
         return Some(
-            "A position or centering makes the window float, Open Maximized asks for the opposite"
+            tr("A position or centering makes the window float, Open Maximized asks for the opposite")
                 .to_owned(),
         );
     }
     if (position || centered) && container {
         return Some(
-            "A container places the window, so it can't have a position or be centered".to_owned(),
+            tr("A container places the window, so it can't have a position or be centered")
+                .to_owned(),
         );
     }
     None
@@ -1199,16 +1228,16 @@ pub fn rules_group(base: &Ctx) -> adw::PreferencesGroup {
     };
 
     let list = Dynamic::new(
-        "Window Rules",
-        "The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list. A window that changes its title later is checked again for its tag, look and container",
+        tr("Window Rules"),
+        tr("The first rule that fits a window applies. Open the app first and its app id and title can be picked from a list. A window that changes its title later is checked again for its tag, look and container"),
     );
 
     let add_button = picker_button(
         "list-add-symbolic",
-        "Add a Rule",
+        tr("Add a Rule"),
         "",
         Rc::new(|| {
-            let mut all = vec![suggestion("", "Empty Rule", "Start from nothing")];
+            let mut all = vec![suggestion("", tr("Empty Rule"), tr("Start from nothing"))];
             all.extend(app_suggestions());
             all
         }),
@@ -1269,10 +1298,10 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, open:
     if count == 0 {
         let status = empty_state(
             "window-new-symbolic",
-            "No Window Rules",
-            "A rule decides where a window opens, how big it is, or how it behaves, for the windows it fits",
+            tr("No Window Rules"),
+            tr("A rule decides where a window opens, how big it is, or how it behaves, for the windows it fits"),
         );
-        let button = gtk::Button::with_label("Add a Rule");
+        let button = gtk::Button::with_label(tr("Add a Rule"));
         button.set_halign(gtk::Align::Center);
         button.add_css_class("pill");
         button.add_css_class("suggested-action");
@@ -1301,7 +1330,7 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, open:
 
         let conflict_row = adw::ActionRow::new();
         conflict_row.set_use_markup(false);
-        conflict_row.set_title("These Settings Conflict");
+        conflict_row.set_title(tr("These Settings Conflict"));
         conflict_row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
         conflict_row.add_css_class("error");
         conflict_row.set_visible(false);
@@ -1312,14 +1341,14 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, open:
         for section in pages::rule_sections() {
             let part = adw::ExpanderRow::new();
             part.set_use_markup(false);
-            part.set_title(section.title);
-            part.set_subtitle(section.subtitle);
+            part.set_title(tr(section.title));
+            part.set_subtitle(tr(section.subtitle));
             let keeps = section.fields.iter().any(|f| f.path == ["keep-alive"])
                 && pretty_flag(&ctx.cfg.borrow(), &node, "keep-alive");
             part.set_expanded(section.open || keeps);
             for field in &section.fields {
                 let row = if field.path == ["keep-alive"] {
-                    keep_row(ctx, &node, field.title, &running, show.clone())
+                    keep_row(ctx, &node, tr(field.title), &running, show.clone())
                 } else {
                     field_row(field, &root, ctx)
                 };
@@ -1344,11 +1373,11 @@ fn fill_rules(list: &Dynamic, ctx: &Ctx, live: &Rc<RefCell<Vec<RuleRow>>>, open:
         }
 
         let order_row = adw::ActionRow::new();
-        order_row.set_title("Order and Removal");
-        order_row.set_subtitle("A window gets the first rule that fits it");
-        let up = flat_button("go-up-symbolic", "Move Up");
-        let down = flat_button("go-down-symbolic", "Move Down");
-        let remove = trash_button("Remove This Rule");
+        order_row.set_title(tr("Order and Removal"));
+        order_row.set_subtitle(tr("A window gets the first rule that fits it"));
+        let up = flat_button("go-up-symbolic", tr("Move Up"));
+        let down = flat_button("go-down-symbolic", tr("Move Down"));
+        let remove = trash_button(tr("Remove This Rule"));
         up.set_sensitive(i > 0);
         down.set_sensitive(i + 1 < count);
         let refill = {

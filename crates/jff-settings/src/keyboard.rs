@@ -13,8 +13,9 @@ use crate::widgets::build_group_widgets;
 use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
+use jff_settings_core::i18n::tr;
 use jff_settings_core::xkb::{split_list, Item, OptionGroup, Registry};
-use jff_settings_core::JffConfig;
+use jff_settings_core::{trf, JffConfig};
 use libadwaita as adw;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -72,11 +73,16 @@ fn write_options(cfg: &mut JffConfig, options: &[String]) {
     }
 }
 
-fn label_of(item: &Item) -> &str {
+/// A name of the XKB registry in the user's language: its own package has the translations.
+fn named(text: &str) -> String {
+    gtk::glib::dgettext(Some("xkeyboard-config"), text).into()
+}
+
+fn label_of(item: &Item) -> String {
     if item.description.is_empty() {
-        &item.name
+        item.name.clone()
     } else {
-        &item.description
+        named(&item.description)
     }
 }
 
@@ -100,9 +106,9 @@ pub fn groups(base: &Ctx) -> Vec<adw::PreferencesGroup> {
     // an edit anywhere on the page also re-checks the hint about switching layouts
     let hint = adw::ActionRow::new();
     hint.set_use_markup(false);
-    hint.set_title("No Way to Switch Layouts");
+    hint.set_title(tr("No Way to Switch Layouts"));
     hint.set_subtitle(
-        "Show the options below and pick a shortcut under Switching to Another Layout, like Alt+Shift",
+        tr("Show the options below and pick a shortcut under Switching to Another Layout, like Alt+Shift"),
     );
     hint.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
     hint.add_css_class("error");
@@ -121,8 +127,8 @@ pub fn groups(base: &Ctx) -> Vec<adw::PreferencesGroup> {
 
     // layouts
     let list = Dynamic::new(
-        "Layouts",
-        "The first one is used at startup. With more than one, a shortcut from the options switches between them",
+        tr("Layouts"),
+        tr("The first one is used at startup. With more than one, a shortcut from the options switches between them"),
     );
     list.group.add(&hint);
     let state = Rc::new(State {
@@ -134,12 +140,12 @@ pub fn groups(base: &Ctx) -> Vec<adw::PreferencesGroup> {
         let st = state.clone();
         let add = gtk::MenuButton::new();
         add.set_icon_name("list-add-symbolic");
-        add.set_tooltip_text(Some("Add a Layout"));
+        add.set_tooltip_text(Some(tr("Add a Layout")));
         add.set_valign(gtk::Align::Center);
         add.add_css_class("flat");
         let reg = reg.clone();
         add.set_popover(Some(&picker_popover(
-            "The system has no layouts to list",
+            tr("The system has no layouts to list"),
             Rc::new(move || layout_suggestions(&reg)),
             Rc::new(move |value: &str| {
                 let value = value.to_owned();
@@ -153,10 +159,10 @@ pub fn groups(base: &Ctx) -> Vec<adw::PreferencesGroup> {
 
     // model
     let hardware = adw::PreferencesGroup::new();
-    hardware.set_title("Keyboard Model");
-    hardware.set_description(Some(
+    hardware.set_title(tr("Keyboard Model"));
+    hardware.set_description(Some(tr(
         "Only matters for a keyboard with keys the generic model doesn't know",
-    ));
+    )));
     hardware.add(&model_row(&ctx, &reg));
 
     update_hint(&hint, &base.cfg.borrow());
@@ -171,21 +177,30 @@ fn update_hint(hint: &adw::ActionRow, cfg: &JffConfig) {
 
 // layouts
 
+/// The registry is sorted by the English names.
+fn sorted(mut items: Vec<Suggestion>) -> Vec<Suggestion> {
+    items.sort_by_key(|s| s.title.to_lowercase());
+    items
+}
+
 fn layout_suggestions(reg: &Registry) -> Vec<Suggestion> {
-    reg.layouts
-        .iter()
-        .map(|l| suggestion(&l.item.name, label_of(&l.item), &l.item.name))
-        .collect()
+    sorted(
+        reg.layouts
+            .iter()
+            .map(|l| suggestion(&l.item.name, &label_of(&l.item), &l.item.name))
+            .collect(),
+    )
 }
 
 fn variant_suggestions(reg: &Registry, layout: &str) -> Vec<Suggestion> {
-    let mut out = vec![suggestion("", "Default", "The layout as it comes")];
+    let mut out = vec![suggestion("", tr("Default"), tr("The layout as it comes"))];
     if let Some(l) = reg.layout(layout) {
-        out.extend(
+        out.extend(sorted(
             l.variants
                 .iter()
-                .map(|v| suggestion(&v.name, label_of(v), &v.name)),
-        );
+                .map(|v| suggestion(&v.name, &label_of(v), &v.name))
+                .collect(),
+        ));
     }
     out
 }
@@ -207,8 +222,8 @@ fn fill_layouts(st: &Rc<State>) {
     if entries.is_empty() {
         st.list.push(&empty_state(
             "input-keyboard-symbolic",
-            "Using the Default Layout",
-            "jff picks the layout itself. Add one with the plus button to choose",
+            tr("Using the Default Layout"),
+            tr("jff picks the layout itself. Add one with the plus button to choose"),
         ));
         return;
     }
@@ -228,13 +243,13 @@ fn layout_row(
     let reg = &st.reg;
     let row = adw::ActionRow::new();
     row.set_use_markup(false);
-    row.set_title(&reg.layout_label(layout));
+    row.set_title(&named(&reg.layout_label(layout)));
     row.set_subtitle(&if variant.is_empty() {
         layout.to_owned()
     } else {
         format!(
             "{} · {layout}, {variant}",
-            reg.variant_label(layout, variant)
+            named(&reg.variant_label(layout, variant))
         )
     });
     let number = gtk::Label::new(Some(&(index + 1).to_string()));
@@ -245,13 +260,13 @@ fn layout_row(
     // another layout
     let change = gtk::MenuButton::new();
     change.set_icon_name("document-edit-symbolic");
-    change.set_tooltip_text(Some("Change Layout"));
+    change.set_tooltip_text(Some(tr("Change Layout")));
     change.set_valign(gtk::Align::Center);
     change.add_css_class("flat");
     {
         let (st, reg) = (st.clone(), reg.clone());
         change.set_popover(Some(&picker_popover(
-            "The system has no layouts to list",
+            tr("The system has no layouts to list"),
             Rc::new({
                 let reg = reg.clone();
                 move || layout_suggestions(&reg)
@@ -280,17 +295,17 @@ fn layout_row(
     let variants = reg.layout(layout).is_some_and(|l| !l.variants.is_empty());
     let variant_button = gtk::MenuButton::new();
     variant_button.set_label(if variant.is_empty() {
-        "Default"
+        tr("Default")
     } else {
         variant
     });
-    variant_button.set_tooltip_text(Some("Variant of This Layout"));
+    variant_button.set_tooltip_text(Some(tr("Variant of This Layout")));
     variant_button.set_valign(gtk::Align::Center);
     variant_button.set_sensitive(variants);
     {
         let (st, reg, layout) = (st.clone(), reg.clone(), layout.to_owned());
         variant_button.set_popover(Some(&picker_popover(
-            "This layout has no variants",
+            tr("This layout has no variants"),
             {
                 let (reg, layout) = (reg.clone(), layout.clone());
                 Rc::new(move || variant_suggestions(&reg, &layout))
@@ -307,9 +322,9 @@ fn layout_row(
     }
     row.add_suffix(&variant_button);
 
-    let up = flat_button("go-up-symbolic", "Move Up");
-    let down = flat_button("go-down-symbolic", "Move Down");
-    let remove = trash_button("Remove This Layout");
+    let up = flat_button("go-up-symbolic", tr("Move Up"));
+    let down = flat_button("go-down-symbolic", tr("Move Down"));
+    let remove = trash_button(tr("Remove This Layout"));
     up.set_sensitive(index > 0);
     down.set_sensitive(index + 1 < count);
     {
@@ -348,11 +363,11 @@ fn selected_in(cfg: &JffConfig, group: &OptionGroup) -> Vec<String> {
 fn summary(cfg: &JffConfig, reg: &Registry, group: &OptionGroup) -> String {
     let chosen = selected_in(cfg, group);
     if chosen.is_empty() {
-        "Default".to_owned()
+        tr("Default").to_owned()
     } else {
         chosen
             .iter()
-            .map(|o| reg.option_label(o))
+            .map(|o| named(&reg.option_label(o)))
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -360,9 +375,9 @@ fn summary(cfg: &JffConfig, reg: &Registry, group: &OptionGroup) -> String {
 
 fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::new();
-    group.set_title("Options");
+    group.set_title(tr("Options"));
     group.set_description(Some(
-        "Extra behavior, like Caps Lock as Escape or a shortcut to switch layouts. Show them, then open a section to pick",
+        tr("Extra behavior, like Caps Lock as Escape or a shortcut to switch layouts. Show them, then open a section to pick"),
     ));
 
     // There are dozens of sections, so they stay folded away until asked for. The button says
@@ -379,14 +394,14 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
             let shown = toggle.is_active();
             let set = read_options(&cfg.borrow()).len();
             let verb = if shown {
-                "Hide Options"
+                tr("Hide Options")
             } else {
-                "Show Options"
+                tr("Show Options")
             };
             content.set_label(&if set == 0 {
                 verb.to_owned()
             } else {
-                format!("{verb} ({set} set)")
+                trf!("{verb} ({count} set)", verb = verb, count = set)
             });
             content.set_icon_name(if shown {
                 "pan-up-symbolic"
@@ -409,7 +424,7 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
     };
 
     let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some("Search the Options"));
+    search.set_placeholder_text(Some(tr("Search the Options")));
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
     list.add_css_class("boxed-list");
@@ -432,12 +447,12 @@ fn options_group(ctx: &Ctx, reg: &Rc<Registry>) -> adw::PreferencesGroup {
     let mut rows: Vec<(adw::ExpanderRow, String)> = Vec::new();
     for (gi, g) in reg.groups.iter().enumerate() {
         let row = option_group_row(&ctx, reg, gi);
-        let mut haystack = format!("{} {}", g.item.name, g.item.description);
+        let mut haystack = format!("{} {}", g.item.name, label_of(&g.item));
         for option in &g.options {
             haystack.push(' ');
             haystack.push_str(&option.name);
             haystack.push(' ');
-            haystack.push_str(&option.description);
+            haystack.push_str(&label_of(option));
         }
         list.append(&row);
         rows.push((row, haystack.to_lowercase()));
@@ -458,7 +473,7 @@ fn option_group_row(ctx: &Ctx, reg: &Rc<Registry>, index: usize) -> adw::Expande
     let g = &reg.groups[index];
     let row = adw::ExpanderRow::new();
     row.set_use_markup(false);
-    row.set_title(label_of(&g.item));
+    row.set_title(&label_of(&g.item));
     row.set_subtitle(&summary(&ctx.cfg.borrow(), reg, g));
     let filled = Rc::new(Cell::new(false));
     let (ctx, reg) = (ctx.clone(), reg.clone());
@@ -482,14 +497,14 @@ fn fill_option_group(row: &adw::ExpanderRow, ctx: &Ctx, reg: &Rc<Registry>, inde
     if exclusive {
         entries.push((
             String::new(),
-            "Default".to_owned(),
-            "Leaves this alone".to_owned(),
+            tr("Default").to_owned(),
+            tr("Leaves this alone").to_owned(),
         ));
     }
     entries.extend(
         g.options
             .iter()
-            .map(|o| (o.name.clone(), label_of(o).to_owned(), o.name.clone())),
+            .map(|o| (o.name.clone(), label_of(o), o.name.clone())),
     );
 
     let mut leader: Option<gtk::CheckButton> = None;
@@ -543,11 +558,11 @@ fn fill_option_group(row: &adw::ExpanderRow, ctx: &Ctx, reg: &Rc<Registry>, inde
 fn model_row(ctx: &Ctx, reg: &Rc<Registry>) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     row.set_use_markup(false);
-    row.set_title("Model");
+    row.set_title(tr("Model"));
     let describe = {
         let reg = reg.clone();
         move |cfg: &JffConfig| match cfg.get_str(&MODEL).filter(|m| !m.is_empty()) {
-            None => "Default".to_owned(),
+            None => tr("Default").to_owned(),
             Some(name) => reg
                 .models
                 .iter()
@@ -559,24 +574,28 @@ fn model_row(ctx: &Ctx, reg: &Rc<Registry>) -> adw::ActionRow {
 
     let button = gtk::MenuButton::new();
     button.set_icon_name("document-edit-symbolic");
-    button.set_tooltip_text(Some("Change the Model"));
+    button.set_tooltip_text(Some(tr("Change the Model")));
     button.set_valign(gtk::Align::Center);
     button.add_css_class("flat");
     let source: Rc<dyn Fn() -> Vec<Suggestion>> = {
         let reg = reg.clone();
         Rc::new(move || {
-            let mut out = vec![suggestion("", "Default", "Whatever jff uses without one")];
+            let mut out = vec![suggestion(
+                "",
+                tr("Default"),
+                tr("Whatever jff uses without one"),
+            )];
             out.extend(
                 reg.models
                     .iter()
-                    .map(|m| suggestion(&m.name, label_of(m), &m.name)),
+                    .map(|m| suggestion(&m.name, &label_of(m), &m.name)),
             );
             out
         })
     };
     let (ctx, target) = (ctx.clone(), row.clone());
     button.set_popover(Some(&picker_popover(
-        "The system has no keyboard models to list",
+        tr("The system has no keyboard models to list"),
         source,
         Rc::new(move |value: &str| {
             {

@@ -9,7 +9,8 @@ use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
 use jff_settings_core::actions::{join_words, split_words};
-use jff_settings_core::Arg;
+use jff_settings_core::i18n::tr;
+use jff_settings_core::{trf, Arg};
 use libadwaita as adw;
 
 type Fill = fn(&Dynamic, &Ctx);
@@ -41,7 +42,7 @@ fn remove_row(
 ) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     row.set_title(title);
-    let remove = trash_button("Remove");
+    let remove = trash_button(tr("Remove"));
     {
         let (list, ctx) = (list.clone(), ctx.clone());
         remove.connect_clicked(move |_| {
@@ -101,10 +102,10 @@ const TAP_HOLD: [&str; 2] = ["keyboard", "tap-hold"];
 /// The groups of `keyboard { tap-hold { } }`: the keys, then the layers they can hold.
 pub fn tap_hold_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     let keys = Dynamic::new(
-        "Tap and Hold Keys",
-        "A key that does one thing when tapped and another while held, like Caps Lock as Escape and Ctrl. Another key pressed while one waits makes it a hold. Games get every key straight through",
+        tr("Tap and Hold Keys"),
+        tr("A key that does one thing when tapped and another while held, like Caps Lock as Escape and Ctrl. Another key pressed while one waits makes it a hold. Games get every key straight through"),
     );
-    add_button(&keys, ctx, "Add a Key", fill_tap_keys, |ctx| {
+    add_button(&keys, ctx, tr("Add a Key"), fill_tap_keys, |ctx| {
         let at = ctx
             .cfg
             .borrow_mut()
@@ -117,10 +118,10 @@ pub fn tap_hold_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     fill_tap_keys(&keys, ctx);
 
     let layers = Dynamic::new(
-        "Tap and Hold Layers",
-        "A layer remaps keys while a key holds it, like I J K L as the arrows. A key holds a layer by name",
+        tr("Tap and Hold Layers"),
+        tr("A layer remaps keys while a key holds it, like I J K L as the arrows. A key holds a layer by name"),
     );
-    add_button(&layers, ctx, "Add a Layer", fill_tap_layers, |ctx| {
+    add_button(&layers, ctx, tr("Add a Layer"), fill_tap_layers, |ctx| {
         ctx.cfg
             .borrow_mut()
             .add(&TAP_HOLD, "layer", &[Arg::Str("nav".into())]);
@@ -135,8 +136,8 @@ fn fill_tap_keys(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "input-keyboard-symbolic",
-            "No Tap and Hold Keys",
-            "Add a key to make it do two things",
+            tr("No Tap and Hold Keys"),
+            tr("Add a key to make it do two things"),
         ));
         return;
     }
@@ -155,9 +156,9 @@ fn fill_tap_keys(list: &Dynamic, ctx: &Ctx) {
             };
             let tap = get("tap").unwrap_or_else(|| key.clone());
             match (get("hold"), get("hold-layer")) {
-                (_, Some(layer)) => format!("Tap {tap}, hold layer {layer}"),
-                (Some(hold), None) => format!("Tap {tap}, hold {hold}"),
-                (None, None) => "Needs a hold key or a hold layer".to_owned(),
+                (_, Some(layer)) => trf!("Tap {tap}, hold layer {layer}", tap = tap, layer = layer),
+                (Some(hold), None) => trf!("Tap {tap}, hold {hold}", tap = tap, hold = hold),
+                (None, None) => tr("Needs a hold key or a hold layer").to_owned(),
             }
         };
         let expander = adw::ExpanderRow::new();
@@ -166,7 +167,7 @@ fn fill_tap_keys(list: &Dynamic, ctx: &Ctx) {
         expander.add_row(&name_row(
             ctx,
             root.clone(),
-            "Key, like capslock",
+            tr("Key, like capslock"),
             &key,
             &expander,
             false,
@@ -178,7 +179,7 @@ fn fill_tap_keys(list: &Dynamic, ctx: &Ctx) {
             list,
             ctx,
             root,
-            "Remove This Key",
+            tr("Remove This Key"),
             fill_tap_keys,
         ));
         list.push(&expander);
@@ -191,8 +192,8 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "view-list-symbolic",
-            "No Layers",
-            "A layer is a set of keys that become other keys while it is held",
+            tr("No Layers"),
+            tr("A layer is a set of keys that become other keys while it is held"),
         ));
         return;
     }
@@ -206,11 +207,11 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
         let maps = ctx.cfg.borrow().count(&refs(&root), "map");
         let expander = adw::ExpanderRow::new();
         expander.set_title(&esc(&name));
-        expander.set_subtitle(&format!("{maps} remapped keys"));
+        expander.set_subtitle(&trf!("{count} remapped keys", count = maps));
         expander.add_row(&name_row(
             ctx,
             root.clone(),
-            "Layer Name",
+            tr("Layer Name"),
             &name,
             &expander,
             false,
@@ -224,7 +225,7 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
                 .iter()
                 .filter_map(|a| a.as_str().map(str::to_owned))
                 .collect();
-            let row = entry("Key and What It Becomes, like i up");
+            let row = entry(tr("Key and What It Becomes, like i up"));
             row.set_text(&join_words(&words));
             {
                 let (ctx, map) = (ctx.clone(), map.clone());
@@ -232,7 +233,8 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
                     let words = split_words(&r.text());
                     if words.len() != 2 {
                         (ctx.toast)(
-                            "A remap takes two key names: the key and what it becomes".to_owned(),
+                            tr("A remap takes two key names: the key and what it becomes")
+                                .to_owned(),
                         );
                         return;
                     }
@@ -241,7 +243,7 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
                     (ctx.changed)();
                 });
             }
-            let remove = trash_button("Remove");
+            let remove = trash_button(tr("Remove"));
             {
                 let (list, ctx) = (list.clone(), ctx.clone());
                 remove.connect_clicked(move |_| {
@@ -252,14 +254,14 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
             row.add_suffix(&remove);
             expander.add_row(&row);
         }
-        let add = entry("Add a Remap, like i up");
+        let add = entry(tr("Add a Remap, like i up"));
         {
             let (list, ctx, root) = (list.clone(), ctx.clone(), root.clone());
             add.connect_apply(move |r| {
                 let words = split_words(&r.text());
                 if words.len() != 2 {
                     (ctx.toast)(
-                        "A remap takes two key names: the key and what it becomes".to_owned(),
+                        tr("A remap takes two key names: the key and what it becomes").to_owned(),
                     );
                     return;
                 }
@@ -273,7 +275,7 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
             list,
             ctx,
             root,
-            "Remove This Layer",
+            tr("Remove This Layer"),
             fill_tap_layers,
         ));
         list.push(&expander);
@@ -285,12 +287,18 @@ fn fill_tap_layers(list: &Dynamic, ctx: &Ctx) {
 /// `input { touchscreen { map-to-output } }`: which monitor a touchscreen covers.
 pub fn touchscreen_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let list = Dynamic::new(
-        "Touchscreens",
-        "Without a mapping a touchscreen covers the built-in panel, else the first display. One with a name wins over the unnamed one. jff logs the name of every touchscreen at info level",
+        tr("Touchscreens"),
+        tr("Without a mapping a touchscreen covers the built-in panel, else the first display. One with a name wins over the unnamed one. jff logs the name of every touchscreen at info level"),
     );
-    add_button(&list, ctx, "Add a Touchscreen", fill_touchscreens, |ctx| {
-        ctx.cfg.borrow_mut().add(&["input"], "touchscreen", &[]);
-    });
+    add_button(
+        &list,
+        ctx,
+        tr("Add a Touchscreen"),
+        fill_touchscreens,
+        |ctx| {
+            ctx.cfg.borrow_mut().add(&["input"], "touchscreen", &[]);
+        },
+    );
     fill_touchscreens(&list, ctx);
     list.group
 }
@@ -301,8 +309,8 @@ fn fill_touchscreens(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "input-touchpad-symbolic",
-            "No Touchscreen Mapping",
-            "Add one to make a touchscreen cover a display of your choice",
+            tr("No Touchscreen Mapping"),
+            tr("Add one to make a touchscreen cover a display of your choice"),
         ));
         return;
     }
@@ -316,17 +324,17 @@ fn fill_touchscreens(list: &Dynamic, ctx: &Ctx) {
             .unwrap_or_default();
         let expander = adw::ExpanderRow::new();
         expander.set_title(&esc(if name.is_empty() {
-            "Every Touchscreen"
+            tr("Every Touchscreen")
         } else {
             name.as_str()
         }));
         expander.set_subtitle(&esc(if output.is_empty() {
-            "No display set"
+            tr("No display set")
         } else {
             output.as_str()
         }));
 
-        let device = entry("Device Name, Empty for Every Touchscreen");
+        let device = entry(tr("Device Name, Empty for Every Touchscreen"));
         device.set_text(&name);
         {
             let (ctx, root, expander) = (ctx.clone(), root.clone(), expander.clone());
@@ -339,7 +347,7 @@ fn fill_touchscreens(list: &Dynamic, ctx: &Ctx) {
                 };
                 ctx.cfg.borrow_mut().set_args(&refs(&root), &args);
                 expander.set_title(&esc(if text.is_empty() {
-                    "Every Touchscreen"
+                    tr("Every Touchscreen")
                 } else {
                     text.as_str()
                 }));
@@ -354,7 +362,7 @@ fn fill_touchscreens(list: &Dynamic, ctx: &Ctx) {
             list,
             ctx,
             root,
-            "Remove This Mapping",
+            tr("Remove This Mapping"),
             fill_touchscreens,
         ));
         list.push(&expander);
@@ -366,10 +374,10 @@ fn fill_touchscreens(list: &Dynamic, ctx: &Ctx) {
 /// `container-template "NAME" { run "prog" … }`: a named group of apps that one shortcut starts.
 pub fn template_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let list = Dynamic::new(
-        "Container Templates",
-        "A named group of apps. The Spawn Container shortcut starts them and their windows tile together in one container of that name. Pressing it again shows the container instead of starting the apps again",
+        tr("Container Templates"),
+        tr("A named group of apps. The Spawn Container shortcut starts them and their windows tile together in one container of that name. Pressing it again shows the container instead of starting the apps again"),
     );
-    add_button(&list, ctx, "Add a Template", fill_templates, |ctx| {
+    add_button(&list, ctx, tr("Add a Template"), fill_templates, |ctx| {
         let at = ctx
             .cfg
             .borrow_mut()
@@ -378,7 +386,7 @@ pub fn template_group(ctx: &Ctx) -> adw::PreferencesGroup {
         ctx.cfg
             .borrow_mut()
             .add(&[node.as_str()], "run", &[Arg::Str("alacritty".into())]);
-        (ctx.toast)("Template added, set the programs it starts below".to_owned());
+        (ctx.toast)(tr("Template added, set the programs it starts below").to_owned());
     });
     fill_templates(&list, ctx);
     list.group
@@ -390,8 +398,8 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "view-dual-symbolic",
-            "No Container Templates",
-            "A template starts several apps together in one container",
+            tr("No Container Templates"),
+            tr("A template starts several apps together in one container"),
         ));
         return;
     }
@@ -401,11 +409,11 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
         let runs = ctx.cfg.borrow().count(&refs(&root), "run");
         let expander = adw::ExpanderRow::new();
         expander.set_title(&esc(&name));
-        expander.set_subtitle(&format!("{runs} apps"));
+        expander.set_subtitle(&trf!("{count} apps", count = runs));
         expander.add_row(&name_row(
             ctx,
             root.clone(),
-            "Container Name",
+            tr("Container Name"),
             &name,
             &expander,
             false,
@@ -420,14 +428,14 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
                 .iter()
                 .filter_map(|a| a.as_str().map(str::to_owned))
                 .collect();
-            let program = entry("Program and Arguments");
+            let program = entry(tr("Program and Arguments"));
             program.set_text(&join_words(&words));
             {
                 let (ctx, run) = (ctx.clone(), run.clone());
                 program.connect_apply(move |r| {
                     let words = split_words(&r.text());
                     if words.is_empty() {
-                        (ctx.toast)("A template app needs a program".to_owned());
+                        (ctx.toast)(tr("A template app needs a program").to_owned());
                         return;
                     }
                     let args: Vec<Arg> = words.into_iter().map(Arg::Str).collect();
@@ -435,7 +443,7 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
                     (ctx.changed)();
                 });
             }
-            let remove = trash_button("Remove");
+            let remove = trash_button(tr("Remove"));
             {
                 let (list, ctx, run) = (list.clone(), ctx.clone(), run.clone());
                 remove.connect_clicked(move |_| {
@@ -446,7 +454,7 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
             program.add_suffix(&remove);
             expander.add_row(&program);
 
-            let app_id = entry("App ID of Its Window, if Not the Program's Name");
+            let app_id = entry(tr("App ID of Its Window, if Not the Program's Name"));
             if let Some(Arg::Str(id)) = ctx.cfg.borrow().get_prop(&refs(&run), "app-id") {
                 app_id.set_text(&id);
             }
@@ -467,7 +475,7 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
             expander.add_row(&app_id);
         }
 
-        let add = entry("Add a Program and Its Arguments");
+        let add = entry(tr("Add a Program and Its Arguments"));
         {
             let (list, ctx, root) = (list.clone(), ctx.clone(), root.clone());
             add.connect_apply(move |r| {
@@ -485,7 +493,7 @@ fn fill_templates(list: &Dynamic, ctx: &Ctx) {
             list,
             ctx,
             root,
-            "Remove This Template",
+            tr("Remove This Template"),
             fill_templates,
         ));
         list.push(&expander);

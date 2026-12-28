@@ -23,11 +23,13 @@
 //! is an error for jff, only write keys it has.
 
 pub mod actions;
+pub mod i18n;
 pub mod ipc;
 pub mod json;
 pub mod modes;
 pub mod xkb;
 
+use i18n::tr;
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use std::fmt;
 use std::fs;
@@ -101,7 +103,8 @@ impl fmt::Display for Error {
             Error::Parse(e) | Error::Invalid(e) => write!(f, "{}", e.trim()),
             Error::NoPath => write!(
                 f,
-                "no config path: JFF_CONFIG, XDG_CONFIG_HOME and HOME are unset"
+                "{}",
+                tr("no config path: JFF_CONFIG, XDG_CONFIG_HOME and HOME are unset")
             ),
         }
     }
@@ -337,9 +340,10 @@ impl JffConfig {
 
     fn load_includes(&mut self, part: usize, depth: usize) -> Result<()> {
         if depth > MAX_INCLUDE_DEPTH {
-            return Err(Error::Parse(format!(
-                "{}: includes are nested more than {MAX_INCLUDE_DEPTH} deep",
-                self.parts[part].path.display()
+            return Err(Error::Parse(trf!(
+                "{file}: includes are nested more than {depth} deep",
+                file = self.parts[part].path.display(),
+                depth = MAX_INCLUDE_DEPTH
             )));
         }
         let from = self.parts[part].path.clone();
@@ -357,16 +361,16 @@ impl JffConfig {
             .collect();
         for file in files {
             if file.is_empty() {
-                return Err(Error::Parse(format!(
-                    "{}: include takes the path of a file, like include \"./cfg/binds.kdl\"",
-                    from.display()
+                return Err(Error::Parse(trf!(
+                    "{file}: include takes the path of a file, like include \"./cfg/binds.kdl\"",
+                    file = from.display()
                 )));
             }
             let target = include_path(&from, &file);
             if self.parts.iter().any(|p| p.path == target) {
-                return Err(Error::Parse(format!(
-                    "{} is included twice",
-                    target.display()
+                return Err(Error::Parse(trf!(
+                    "{file} is included twice",
+                    file = target.display()
                 )));
             }
             let (doc, new) = match fs::read_to_string(&target) {
@@ -457,12 +461,12 @@ impl JffConfig {
         self.history.clear();
         if !self.can_split() {
             return Err(Error::Invalid(
-                "this config is already split, or has nothing to split".into(),
+                tr("this config is already split, or has nothing to split").into(),
             ));
         }
         if !jff_supports_include() {
             return Err(Error::Invalid(
-                "the jff you have installed doesn't read include lines yet, update jff first"
+                tr("the jff you have installed doesn't read include lines yet, update jff first")
                     .into(),
             ));
         }
@@ -473,9 +477,9 @@ impl JffConfig {
             .unwrap_or_default();
         let (main, parts) = split_doc(&self.parts[0].doc, &dir);
         if let Some(taken) = parts.iter().find(|p| p.path.exists()) {
-            return Err(Error::Invalid(format!(
-                "{} already exists, move it away first",
-                taken.path.display()
+            return Err(Error::Invalid(trf!(
+                "{file} already exists, move it away first",
+                file = taken.path.display()
             )));
         }
         let old = fs::read_to_string(&main_path)?;
@@ -1058,7 +1062,7 @@ impl JffConfig {
         if edited {
             self.history.clear();
             return Err(Error::Invalid(
-                "the config was edited outside this window".to_owned(),
+                tr("the config was edited outside this window").to_owned(),
             ));
         }
         for c in &changes {

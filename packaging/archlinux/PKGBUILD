@@ -69,7 +69,9 @@ package() {
 [Desktop Entry]
 Type=Application
 Name=jff Settings
+Name[pt_BR]=Configurações do jff
 Comment=Edit the jff compositor configuration
+Comment[pt_BR]=Edite a configuração do compositor jff
 Exec=jff-settings
 Icon=preferences-system
 Terminal=false

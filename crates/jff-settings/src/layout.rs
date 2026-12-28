@@ -7,6 +7,7 @@ use libadwaita as adw;
 use crate::pages::{self, Section, Tab};
 use crate::widgets::build_group_widgets;
 use crate::{extras, keyboard, lists, rules, Ctx};
+use jff_settings_core::i18n::tr;
 
 pub struct View {
     pub widget: gtk::Widget,
@@ -121,7 +122,7 @@ pub fn tabbed(tabs: &[pages::Tab], ctx: &Ctx) -> View {
     let mut splits = Vec::new();
     for tab in tabs {
         let (body, split) = tab_body(tab, ctx);
-        stack.add_titled_with_icon(&body, Some(tab.id), tab.title, tab.icon);
+        stack.add_titled_with_icon(&body, Some(tab.id), tr(tab.title), tab.icon);
         splits.push(split);
     }
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);

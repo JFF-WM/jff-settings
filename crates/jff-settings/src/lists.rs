@@ -8,8 +8,9 @@ use crate::Ctx;
 use adw::prelude::*;
 use gtk4 as gtk;
 use jff_settings_core::actions::{self, ArgKind, ACTIONS};
+use jff_settings_core::i18n::tr;
 use jff_settings_core::ipc::{self, LayerNamespace};
-use jff_settings_core::Arg;
+use jff_settings_core::{trf, Arg};
 use libadwaita as adw;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -86,7 +87,7 @@ pub(crate) fn later(f: impl FnOnce() + 'static) {
 
 /// A group of lines, each one editable and removable, with a row at the end to add one.
 pub fn text_list(spec: &TextList, ctx: &Ctx) -> adw::PreferencesGroup {
-    let list = Dynamic::new(spec.title, spec.description);
+    let list = Dynamic::new(tr(spec.title), tr(spec.description));
     fill_text_list(&list, spec, ctx);
     list.group
 }
@@ -145,7 +146,7 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
                 .unwrap_or("")
                 .to_owned()
         };
-        let row = entry(spec.item);
+        let row = entry(tr(spec.item));
         row.set_text(&text);
         {
             let (ctx, path, rebuild, to_args) =
@@ -161,7 +162,7 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
                 (ctx.changed)();
             });
         }
-        let remove = trash_button("Remove");
+        let remove = trash_button(tr("Remove"));
         {
             let (ctx, path, rebuild) = (ctx.clone(), path.clone(), rebuild.clone());
             remove.connect_clicked(move |_| {
@@ -173,7 +174,7 @@ fn fill_text_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         row.add_suffix(&remove);
         list.push(&row);
     }
-    let add = entry(spec.add);
+    let add = entry(tr(spec.add));
     {
         let (ctx, spec, rebuild, to_args) =
             (ctx.clone(), spec.clone(), rebuild.clone(), to_args.clone());
@@ -248,13 +249,13 @@ fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         let selected = match items.iter().position(|(v, _)| v == value) {
             Some(at) => at,
             None => {
-                items.push((value.clone(), format!("{value} (not running)")));
+                items.push((value.clone(), trf!("{value} (not running)", value = value)));
                 items.len() - 1
             }
         };
         let row = adw::ComboRow::new();
         row.set_use_markup(false);
-        row.set_title(spec.item);
+        row.set_title(tr(spec.item));
         let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
         row.set_model(Some(&gtk::StringList::new(&labels)));
         row.set_selected(selected as u32);
@@ -270,7 +271,7 @@ fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
                 (ctx.changed)();
             });
         }
-        let remove = trash_button("Remove");
+        let remove = trash_button(tr("Remove"));
         {
             let (ctx, path, rebuild) = (ctx.clone(), path.clone(), rebuild.clone());
             remove.connect_clicked(move |_| {
@@ -290,17 +291,17 @@ fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
         .collect();
     let add = adw::ComboRow::new();
     add.set_use_markup(false);
-    add.set_title(spec.add);
-    let mut labels = vec!["Choose a Panel".to_owned()];
+    add.set_title(tr(spec.add));
+    let mut labels = vec![tr("Choose a Panel").to_owned()];
     labels.extend(candidates.iter().map(|l| layer_label(l)));
     let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     add.set_model(Some(&gtk::StringList::new(&label_refs)));
     add.set_selected(0);
     if candidates.is_empty() {
         add.set_subtitle(if available.is_empty() {
-            "jff didn't report any panels. Is jff running?"
+            tr("jff didn't report any panels. Is jff running?")
         } else {
-            "Every panel that is open is in the list"
+            tr("Every panel that is open is in the list")
         });
         add.set_sensitive(false);
     }
@@ -329,12 +330,12 @@ fn fill_layer_list(list: &Dynamic, spec: &TextList, ctx: &Ctx) {
 
 pub fn device_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     let list = Dynamic::new(
-        "Single Devices",
-        "A device here wins over the touchpad and mouse settings. jff logs the name of every pointer device at info level when it appears",
+        tr("Single Devices"),
+        tr("A device here wins over the touchpad and mouse settings. jff logs the name of every pointer device at info level when it appears"),
     );
 
     let add_group = adw::PreferencesGroup::new();
-    let add = entry("Device Name, for example Logitech G502");
+    let add = entry(tr("Device Name, for example Logitech G502"));
     {
         let (ctx, list) = (ctx.clone(), list.clone());
         add.connect_apply(move |r| {
@@ -350,7 +351,7 @@ pub fn device_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
             fill_devices(&list, &ctx);
         });
     }
-    add_group.set_title("Add a Device");
+    add_group.set_title(tr("Add a Device"));
     add_group.add(&add);
 
     fill_devices(&list, ctx);
@@ -363,8 +364,8 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "input-mouse-symbolic",
-            "No Single Devices",
-            "Add a device by its libinput name to give it settings of its own",
+            tr("No Single Devices"),
+            tr("Add a device by its libinput name to give it settings of its own"),
         ));
         return;
     }
@@ -377,7 +378,7 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
         let expander = adw::ExpanderRow::new();
         expander.set_title(&gtk::glib::markup_escape_text(&name));
 
-        let name_row = entry("Device Name");
+        let name_row = entry(tr("Device Name"));
         name_row.set_text(&name);
         {
             let (ctx, root, expander) = (ctx.clone(), root.clone(), expander.clone());
@@ -398,9 +399,9 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
             expander.add_row(&build_row(&field, &root, ctx, None).0);
         }
         let remove_row = adw::ActionRow::new();
-        remove_row.set_title("Remove This Device");
-        remove_row.set_subtitle("It goes back to the touchpad or mouse settings");
-        let remove = trash_button("Remove");
+        remove_row.set_title(tr("Remove This Device"));
+        remove_row.set_subtitle(tr("It goes back to the touchpad or mouse settings"));
+        let remove = trash_button(tr("Remove"));
         {
             let (ctx, root, list) = (ctx.clone(), root.clone(), list.clone());
             remove.connect_clicked(move |_| {
@@ -421,13 +422,13 @@ fn fill_devices(list: &Dynamic, ctx: &Ctx) {
 /// The `layer-rule` blocks: the panels screen sharing leaves out.
 pub fn hidden_layers_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let list = Dynamic::new(
-        "Panels Hidden From Screen Sharing",
-        "Panels, launchers and notifications that calls, recordings and screenshot apps don't show. You still see them",
+        tr("Panels Hidden From Screen Sharing"),
+        tr("Panels, launchers and notifications that calls, recordings and screenshot apps don't show. You still see them"),
     );
     let add = crate::rules::picker_button(
         "list-add-symbolic",
-        "Add an Open Panel",
-        "No other panel is open. Type its name instead",
+        tr("Add an Open Panel"),
+        tr("No other panel is open. Type its name instead"),
         {
             let ctx = ctx.clone();
             Rc::new(move || {
@@ -491,7 +492,11 @@ fn fill_hidden_layers(list: &Dynamic, ctx: &Ctx) {
         let node = format!("layer-rule#{i}");
         let row = adw::SwitchRow::new();
         row.set_use_markup(false);
-        row.set_title(if name.is_empty() { "No Name" } else { &name });
+        row.set_title(if name.is_empty() {
+            tr("No Name")
+        } else {
+            &name
+        });
         let path = [node.as_str(), "hide-from-capture"];
         row.set_active(ctx.cfg.borrow().has(&path) && ctx.cfg.borrow().flag(&path, false));
         {
@@ -503,7 +508,7 @@ fn fill_hidden_layers(list: &Dynamic, ctx: &Ctx) {
                 (ctx.changed)();
             });
         }
-        let remove = trash_button("Remove");
+        let remove = trash_button(tr("Remove"));
         {
             let (ctx, list) = (ctx.clone(), list.clone());
             remove.connect_clicked(move |_| {
@@ -516,7 +521,7 @@ fn fill_hidden_layers(list: &Dynamic, ctx: &Ctx) {
         row.add_suffix(&remove);
         list.push(&row);
     }
-    let add = entry("Add by Name");
+    let add = entry(tr("Add by Name"));
     {
         let (ctx, list) = (ctx.clone(), list.clone());
         add.connect_apply(move |r| add_hidden_layer(&list, &ctx, &r.text()));
@@ -528,10 +533,10 @@ fn fill_hidden_layers(list: &Dynamic, ctx: &Ctx) {
 
 pub fn container_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let list = Dynamic::new(
-        "Container Rules",
-        "The first rule that fits a window decides its container. Only the first match line of a rule is shown, any others are left alone",
+        tr("Container Rules"),
+        tr("The first rule that fits a window decides its container. Only the first match line of a rule is shown, any others are left alone"),
     );
-    let add_button = flat_button("list-add-symbolic", "Add Rule");
+    let add_button = flat_button("list-add-symbolic", tr("Add Rule"));
     {
         let (ctx, list) = (ctx.clone(), list.clone());
         add_button.connect_clicked(move |_| {
@@ -548,10 +553,10 @@ pub fn container_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
 
 pub fn layout_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
     let layouts = Dynamic::new(
-        "Layout Rules",
-        "How windows that open on a display, or on one workspace of it, are laid out. The most specific rule that fits wins. A change applies to the next window that opens",
+        tr("Layout Rules"),
+        tr("How windows that open on a display, or on one workspace of it, are laid out. The most specific rule that fits wins. A change applies to the next window that opens"),
     );
-    let add_layout = flat_button("list-add-symbolic", "Add Rule");
+    let add_layout = flat_button("list-add-symbolic", tr("Add Rule"));
     {
         let (ctx, layouts) = (ctx.clone(), layouts.clone());
         add_layout.connect_clicked(move |_| {
@@ -574,8 +579,8 @@ pub fn layout_rules_group(ctx: &Ctx) -> adw::PreferencesGroup {
 
 /// "Workspace 1" to "Workspace 64" after "Any Workspace".
 fn workspace_labels() -> Vec<String> {
-    std::iter::once("Any Workspace".to_owned())
-        .chain((1..=pages::MAX_WORKSPACES).map(|n| format!("Workspace {n}")))
+    std::iter::once(tr("Any Workspace").to_owned())
+        .chain((1..=pages::MAX_WORKSPACES).map(|n| trf!("Workspace {n}", n = n)))
         .collect()
 }
 
@@ -585,8 +590,8 @@ fn fill_layout_rules(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "view-grid-symbolic",
-            "No Layout Rules",
-            "Without a rule a new window joins the container that has the keyboard",
+            tr("No Layout Rules"),
+            tr("Without a rule a new window joins the container that has the keyboard"),
         ));
         return;
     }
@@ -598,27 +603,31 @@ fn fill_layout_rules(list: &Dynamic, ctx: &Ctx) {
                 cfg.get_prop(&[node.as_str(), "match"], "output"),
                 cfg.get_prop(&[node.as_str(), "match"], "workspace"),
             ) {
-                (Some(Arg::Str(output)), Some(Arg::Int(n))) => format!("{output}, workspace {n}"),
+                (Some(Arg::Str(output)), Some(Arg::Int(n))) => {
+                    trf!("{output}, workspace {n}", output = output, n = n)
+                }
                 (Some(Arg::Str(output)), _) => output,
-                _ => "Every display".to_owned(),
+                _ => tr("Every display").to_owned(),
             };
             let mode = cfg.get_str(&[node.as_str(), "mode"]).unwrap_or_default();
             let mode = pages::LAYOUT_RULE_MODES
                 .iter()
                 .find(|(value, _)| *value == mode)
-                .map_or("Automatic", |(_, label)| *label);
+                .map_or(tr("Automatic"), |(_, label)| tr(label));
             format!("{place}: {mode}")
         };
         let expander = adw::ExpanderRow::new();
         expander.set_use_markup(false);
         expander.set_title(&summary);
-        expander.set_subtitle(&format!("Rule {}", i + 1));
+        expander.set_subtitle(&trf!("Rule {n}", n = i + 1));
         let root = vec![node.clone()];
         let match_path = vec![node.clone(), "match".to_owned()];
 
         let workspace_row = adw::ComboRow::new();
-        workspace_row.set_title("Workspace");
-        workspace_row.set_subtitle("Needs a display, since every display has its own workspace 1");
+        workspace_row.set_title(tr("Workspace"));
+        workspace_row.set_subtitle(tr(
+            "Needs a display, since every display has its own workspace 1",
+        ));
         let labels = workspace_labels();
         let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         workspace_row.set_model(Some(&gtk::StringList::new(&label_refs)));
@@ -655,9 +664,9 @@ fn fill_layout_rules(list: &Dynamic, ctx: &Ctx) {
             ctx,
             match_path.clone(),
             Some("output"),
-            "Display",
-            "The display's name. Left alone, the rule is for every display",
-            "Every Display",
+            tr("Display"),
+            tr("The display's name. Left alone, the rule is for every display"),
+            tr("Every Display"),
             false,
         );
         {
@@ -679,9 +688,11 @@ fn fill_layout_rules(list: &Dynamic, ctx: &Ctx) {
         }
 
         let order_row = adw::ActionRow::new();
-        order_row.set_title("Order and Removal");
-        order_row.set_subtitle("Order does not matter: the most specific rule that fits wins");
-        let remove = trash_button("Remove This Rule");
+        order_row.set_title(tr("Order and Removal"));
+        order_row.set_subtitle(tr(
+            "Order does not matter: the most specific rule that fits wins",
+        ));
+        let remove = trash_button(tr("Remove This Rule"));
         {
             let (ctx, list) = (ctx.clone(), list.clone());
             remove.connect_clicked(move |_| {
@@ -705,8 +716,8 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "view-dual-symbolic",
-            "No Container Rules",
-            "A rule puts matching windows into a named container, or applies a saved layout to it",
+            tr("No Container Rules"),
+            tr("A rule puts matching windows into a named container, or applies a saved layout to it"),
         ));
         return;
     }
@@ -716,31 +727,31 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
             let cfg = ctx.cfg.borrow();
             let named = match cfg.get_str(&[node.as_str(), "name"]) {
                 Some(name) if !name.is_empty() => name,
-                _ => "Unnamed".to_owned(),
+                _ => tr("Unnamed").to_owned(),
             };
             let matched = [
-                ("app-id", "App ID"),
-                ("title", "Title"),
-                ("tag", "Tag"),
-                ("not-app-id", "Not App ID"),
-                ("not-title", "Title Without"),
-                ("not-tag", "Not Tag"),
-                ("process", "Program"),
-                ("not-process", "Not Program"),
+                ("app-id", tr("App ID")),
+                ("title", tr("Title")),
+                ("tag", tr("Tag")),
+                ("not-app-id", tr("Not App ID")),
+                ("not-title", tr("Title Without")),
+                ("not-tag", tr("Not Tag")),
+                ("process", tr("Program")),
+                ("not-process", tr("Not Program")),
             ]
             .iter()
             .find_map(
                 |(key, label)| match cfg.get_prop(&[node.as_str(), "match"], key) {
-                    Some(Arg::Str(s)) => Some(format!("{label}: {s}")),
+                    Some(Arg::Str(s)) => Some(format!("{}: {s}", tr(label))),
                     _ => None,
                 },
             )
-            .unwrap_or_else(|| "Any Window".to_owned());
+            .unwrap_or_else(|| tr("Any Window").to_owned());
             format!("{named}, {matched}")
         };
         let expander = adw::ExpanderRow::new();
         expander.set_title(&gtk::glib::markup_escape_text(&summary));
-        expander.set_subtitle(&format!("Rule {}", i + 1));
+        expander.set_subtitle(&trf!("Rule {n}", n = i + 1));
         let root = vec![node];
         for row in crate::rules::match_rows(ctx, &root[0]) {
             expander.add_row(&row);
@@ -773,10 +784,10 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
             });
         }
         let order_row = adw::ActionRow::new();
-        order_row.set_title("Order and Removal");
-        let up = flat_button("go-up-symbolic", "Move Up");
-        let down = flat_button("go-down-symbolic", "Move Down");
-        let remove = trash_button("Remove This Rule");
+        order_row.set_title(tr("Order and Removal"));
+        let up = flat_button("go-up-symbolic", tr("Move Up"));
+        let down = flat_button("go-down-symbolic", tr("Move Down"));
+        let remove = trash_button(tr("Remove This Rule"));
         up.set_sensitive(i > 0);
         down.set_sensitive(i + 1 < count);
         let refill = {
@@ -824,13 +835,13 @@ fn fill_container_rules(list: &Dynamic, ctx: &Ctx) {
 
 pub fn binds_groups(ctx: &Ctx) -> Vec<adw::PreferencesGroup> {
     let list = Dynamic::new(
-        "Shortcuts",
-        "Join modifiers and the key with +, like Alt+Return. Symbols go by name, like comma or minus",
+        tr("Shortcuts"),
+        tr("Join modifiers and the key with +, like Alt+Return. Symbols go by name, like comma or minus"),
     );
 
     let add_group = adw::PreferencesGroup::new();
-    add_group.set_title("Add a Shortcut");
-    let add = entry("Key Combination, for example Super+Return");
+    add_group.set_title(tr("Add a Shortcut"));
+    let add = entry(tr("Key Combination, for example Super+Return"));
     {
         let (ctx, list) = (ctx.clone(), list.clone());
         add.connect_apply(move |r| {
@@ -862,8 +873,8 @@ fn fill_binds(list: &Dynamic, ctx: &Ctx) {
     if count == 0 {
         list.push(&empty_state(
             "input-keyboard-symbolic",
-            "No Shortcuts",
-            "Add a key combination below to bind it to an action",
+            tr("No Shortcuts"),
+            tr("Add a key combination below to bind it to an action"),
         ));
         return;
     }
@@ -888,10 +899,11 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
     let expander = adw::ExpanderRow::new();
     expander.set_title(&gtk::glib::markup_escape_text(&combo));
     expander.set_subtitle(&gtk::glib::markup_escape_text(&format!(
-        "{action} {args_text}"
+        "{} {args_text}",
+        tr(&action)
     )));
 
-    let combo_row = entry("Key Combination");
+    let combo_row = entry(tr("Key Combination"));
     combo_row.set_text(&combo);
     {
         let (ctx, path, expander) = (ctx.clone(), path.clone(), expander.clone());
@@ -908,9 +920,10 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
         });
     }
 
-    let names: Vec<&str> = ACTIONS.iter().map(|(name, _)| *name).collect();
+    // jff calls them by their English names, which a translation keeps next to its own
+    let names: Vec<&str> = ACTIONS.iter().map(|(name, _)| tr(name)).collect();
     let action_row = adw::ComboRow::new();
-    action_row.set_title("Action");
+    action_row.set_title(tr("Action"));
     action_row.set_model(Some(&gtk::StringList::new(&names)));
     // search in the popup needs to know which property of a StringObject to match on
     action_row.set_expression(Some(&gtk::PropertyExpression::new(
@@ -920,19 +933,19 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
     )));
     action_row.set_enable_search(true);
     action_row.set_selected(
-        names
+        ACTIONS
             .iter()
-            .position(|n| *n == action)
+            .position(|(name, _)| *name == action)
             .map_or(gtk::INVALID_LIST_POSITION, |p| p as u32),
     );
 
-    let args_row = entry("Arguments");
+    let args_row = entry(tr("Arguments"));
     args_row.set_text(&args_text);
     args_row.set_visible(actions::kind_of(&action) != ArgKind::None);
     args_row.set_title(if actions::kind_of(&action) == ArgKind::Step {
-        "Step in Percent, Optional"
+        tr("Step in Percent, Optional")
     } else {
-        "Arguments"
+        tr("Arguments")
     });
 
     // action and arguments get written together, and only if they make sense together
@@ -951,7 +964,8 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
                         .borrow_mut()
                         .set_first_child(&refs(&path), name, &parsed);
                     expander.set_subtitle(&gtk::glib::markup_escape_text(&format!(
-                        "{name} {}",
+                        "{} {}",
+                        tr(name),
                         actions::action_text(name, &parsed)
                     )));
                     (ctx.changed)();
@@ -971,9 +985,9 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
             };
             args_row.set_visible(*kind != ArgKind::None);
             args_row.set_title(if *kind == ArgKind::Step {
-                "Step in Percent, Optional"
+                tr("Step in Percent, Optional")
             } else {
-                "Arguments"
+                tr("Arguments")
             });
             if kind.optional() || !args_row.text().is_empty() {
                 write(*name);
@@ -992,8 +1006,8 @@ fn bind_row(list: &Dynamic, ctx: &Ctx, index: usize) -> adw::ExpanderRow {
     }
 
     let remove_row = adw::ActionRow::new();
-    remove_row.set_title("Remove This Shortcut");
-    let remove = trash_button("Remove");
+    remove_row.set_title(tr("Remove This Shortcut"));
+    let remove = trash_button(tr("Remove"));
     {
         let (ctx, path, list) = (ctx.clone(), path.clone(), list.clone());
         remove.connect_clicked(move |_| {

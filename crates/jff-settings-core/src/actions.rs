@@ -1,6 +1,7 @@
 //! What a bind can do, plus the little text helpers around it.
 
-use crate::Arg;
+use crate::i18n::tr;
+use crate::{trf, Arg};
 
 /// What comes after the action name in a bind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,24 +106,30 @@ pub fn action_args(action: &str, text: &str) -> Result<Vec<Arg>, String> {
         ArgKind::Words => {
             let words = split_words(text);
             if words.is_empty() {
-                Err(format!("{action} needs a program"))
+                Err(trf!("{action} needs a program", action = action))
             } else {
                 Ok(words.into_iter().map(Arg::Str).collect())
             }
         }
         ArgKind::Line => match text.trim() {
-            "" => Err(format!("{action} needs a value")),
+            "" => Err(trf!("{action} needs a value", action = action)),
             line => Ok(vec![Arg::Str(line.to_owned())]),
         },
         ArgKind::Number => match text.trim().parse::<i64>() {
             Ok(n) if n >= 1 => Ok(vec![Arg::Int(n)]),
-            _ => Err(format!("{action} takes a workspace number from 1")),
+            _ => Err(trf!(
+                "{action} takes a workspace number from 1",
+                action = action
+            )),
         },
         ArgKind::Step => match text.trim() {
             "" => Ok(Vec::new()),
             step => match step.parse::<i64>() {
                 Ok(n) if (1..=100).contains(&n) => Ok(vec![Arg::Int(n)]),
-                _ => Err(format!("{action} takes a step from 1 to 100, or nothing")),
+                _ => Err(trf!(
+                    "{action} takes a step from 1 to 100, or nothing",
+                    action = action
+                )),
             },
         },
     }
@@ -204,18 +211,23 @@ pub fn join_words(words: &[String]) -> String {
 /// char has to be a letter. Symbols use their keysym name (comma, minus, Return). Whether the
 /// keys and modifiers really exist is up to jff.
 pub fn valid_combo(combo: &str) -> Result<(), String> {
-    let first = combo.chars().next().ok_or("The key combination is empty")?;
+    let first = combo
+        .chars()
+        .next()
+        .ok_or(tr("The key combination is empty"))?;
     if !(first.is_ascii_alphabetic() || first == '_') {
-        return Err("A key combination starts with a letter, like Alt+Return".into());
+        return Err(tr("A key combination starts with a letter, like Alt+Return").into());
     }
     if !combo
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '_' | '-' | '.'))
     {
-        return Err("Use letters, digits and + only; write symbols as names (comma, minus)".into());
+        return Err(
+            tr("Use letters, digits and + only; write symbols as names (comma, minus)").into(),
+        );
     }
     if combo.ends_with('+') || combo.contains("++") {
-        return Err("The key combination is missing its key, like Alt+Return".into());
+        return Err(tr("The key combination is missing its key, like Alt+Return").into());
     }
     Ok(())
 }

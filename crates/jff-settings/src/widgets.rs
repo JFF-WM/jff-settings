@@ -4,7 +4,8 @@ use crate::pages::{Field, Group, Kind};
 use crate::{lists, Ctx};
 use adw::prelude::*;
 use gtk4 as gtk;
-use jff_settings_core::{actions, modes, Arg, JffConfig};
+use jff_settings_core::i18n::tr;
+use jff_settings_core::{actions, modes, trf, Arg, JffConfig};
 use libadwaita as adw;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -190,7 +191,7 @@ fn mode_row(
     };
     let mut offered = modes::for_output(&name);
     if offered.is_empty() {
-        return text_row("Mode, for example 1920x1080@60", path, prop, ctx);
+        return text_row(tr("Mode, for example 1920x1080@60"), path, prop, ctx);
     }
     let current = read_arg(&ctx.cfg.borrow(), &path, prop)
         .and_then(|arg| arg.as_str().map(str::to_owned))
@@ -223,7 +224,7 @@ fn mode_row(
                 .iter()
                 .any(|m| m.width == w && m.height == h && m.preferred);
             if preferred {
-                format!("{w} × {h} (Preferred)")
+                trf!("{w} × {h} (Preferred)", w = w, h = h)
             } else {
                 format!("{w} × {h}")
             }
@@ -243,7 +244,7 @@ fn mode_row(
         }
     };
 
-    let size_names: Vec<String> = std::iter::once("Automatic".to_owned())
+    let size_names: Vec<String> = std::iter::once(tr("Automatic").to_owned())
         .chain(sizes.iter().map(|s| size_label(*s)))
         .collect();
     let size_refs: Vec<&str> = size_names.iter().map(String::as_str).collect();
@@ -374,7 +375,7 @@ fn scale_row(field: &Field, path: Vec<String>, ctx: &Ctx) -> gtk::Widget {
     let current = ctx.cfg.borrow().get_float(&refs(&path));
     let mut values: Vec<Option<f64>> = vec![None];
     values.extend(PRESETS.iter().map(|p| Some(*p)));
-    let mut labels: Vec<String> = vec!["Default (100%)".to_owned()];
+    let mut labels: Vec<String> = vec![tr("Default (100%)").to_owned()];
     labels.extend(PRESETS.iter().map(|p| percent(*p)));
     let selected = match current {
         None => 0,
@@ -383,7 +384,7 @@ fn scale_row(field: &Field, path: Vec<String>, ctx: &Ctx) -> gtk::Widget {
             Some(i) => i + 1,
             None => {
                 values.push(Some(v));
-                labels.push(format!("{} (Custom)", percent(v)));
+                labels.push(trf!("{scale} (Custom)", scale = percent(v)));
                 values.len() - 1
             }
         },
@@ -418,10 +419,10 @@ pub fn build_group_widgets(
     let mut out = Vec::new();
     for group in groups {
         let g = adw::PreferencesGroup::new();
-        g.set_title(&gtk::glib::markup_escape_text(group.title));
+        g.set_title(&gtk::glib::markup_escape_text(tr(group.title)));
         if !group.description.is_empty() {
             g.set_description(Some(
-                gtk::glib::markup_escape_text(group.description).as_str(),
+                gtk::glib::markup_escape_text(tr(group.description)).as_str(),
             ));
         }
         let gated: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
@@ -464,8 +465,8 @@ pub fn build_group_widgets(
 
 /// Titles and subtitles are plain text, so no markup parsing.
 fn titled(row: &(impl IsA<adw::PreferencesRow> + IsA<adw::ActionRow>), field: &Field) {
-    row.set_title(field.title);
-    row.set_subtitle(field.subtitle);
+    row.set_title(tr(field.title));
+    row.set_subtitle(tr(field.subtitle));
     row.set_use_markup(false);
 }
 
@@ -518,7 +519,7 @@ pub fn build_row(
             row.set_value(initial as f64);
             let silent = Rc::new(Cell::new(false));
             if *optional {
-                let button = clear_button("Reset to Default");
+                let button = clear_button(tr("Reset to Default"));
                 row.add_suffix(&button);
                 let (ctx, path, row, silent) =
                     (ctx.clone(), path.clone(), row.clone(), silent.clone());
@@ -561,7 +562,7 @@ pub fn build_row(
             row.set_value(current);
             let silent = Rc::new(Cell::new(false));
             if *optional {
-                let button = clear_button("Reset to Default");
+                let button = clear_button(tr("Reset to Default"));
                 row.add_suffix(&button);
                 let (ctx, path, row, silent) =
                     (ctx.clone(), path.clone(), row.clone(), silent.clone());
@@ -635,7 +636,11 @@ pub fn build_row(
         Kind::Tri { unset } => {
             let row = adw::ComboRow::new();
             titled(&row, field);
-            row.set_model(Some(&gtk::StringList::new(&[*unset, "Yes", "No"])));
+            row.set_model(Some(&gtk::StringList::new(&[
+                tr(unset),
+                tr("Yes"),
+                tr("No"),
+            ])));
             let selected = {
                 let cfg = ctx.cfg.borrow();
                 let p = refs(&path);
@@ -671,7 +676,7 @@ pub fn build_row(
             let options: &'static [(&'static str, &'static str)] = *options;
             let row = adw::ComboRow::new();
             titled(&row, field);
-            let labels: Vec<&str> = options.iter().map(|(_, label)| *label).collect();
+            let labels: Vec<&str> = options.iter().map(|(_, label)| tr(label)).collect();
             row.set_model(Some(&gtk::StringList::new(&labels)));
             let current = ctx
                 .cfg
@@ -697,8 +702,8 @@ pub fn build_row(
             let options: &'static [(&'static str, &'static str)] = *options;
             let row = adw::ComboRow::new();
             titled(&row, field);
-            let mut labels: Vec<&str> = vec![*unset];
-            labels.extend(options.iter().map(|(_, label)| *label));
+            let mut labels: Vec<&str> = vec![tr(unset)];
+            labels.extend(options.iter().map(|(_, label)| tr(label)));
             row.set_model(Some(&gtk::StringList::new(&labels)));
             let selected = ctx
                 .cfg
@@ -724,12 +729,12 @@ pub fn build_row(
             });
             (row.upcast(), true)
         }
-        Kind::Text => (text_row(field.title, path, prop, ctx), true),
+        Kind::Text => (text_row(tr(field.title), path, prop, ctx), true),
         Kind::Words => {
             let row = adw::EntryRow::new();
-            row.set_title(field.title);
+            row.set_title(tr(field.title));
             if !field.subtitle.is_empty() {
-                row.set_tooltip_text(Some(field.subtitle));
+                row.set_tooltip_text(Some(tr(field.subtitle)));
             }
             let words: Vec<String> = ctx
                 .cfg
@@ -771,7 +776,7 @@ pub fn build_row(
             );
             let silent = Rc::new(Cell::new(false));
             if *optional {
-                let clear_it = clear_button("Reset to Default");
+                let clear_it = clear_button(tr("Reset to Default"));
                 let (ctx, path, button, silent) =
                     (ctx.clone(), path.clone(), button.clone(), silent.clone());
                 clear_it.connect_clicked(move |_| {
@@ -811,9 +816,9 @@ pub fn build_row(
                     .unwrap_or(gtk::gdk::RGBA::BLACK),
             );
             button.set_sensitive(!taken);
-            let toggle = gtk::ToggleButton::with_label("Wallpaper");
+            let toggle = gtk::ToggleButton::with_label(tr("Wallpaper"));
             toggle.set_valign(gtk::Align::Center);
-            toggle.set_tooltip_text(Some("Take the color from the wallpaper"));
+            toggle.set_tooltip_text(Some(tr("Take the color from the wallpaper")));
             toggle.set_active(taken);
             row.add_suffix(&toggle);
             row.add_suffix(&button);
@@ -856,7 +861,7 @@ pub fn build_row(
             };
             let (first, second) = (spin(x), spin(y));
             let silent = Rc::new(Cell::new(false));
-            let clear_it = clear_button("Reset to Default");
+            let clear_it = clear_button(tr("Reset to Default"));
             {
                 let (ctx, path, first, second, silent) = (
                     ctx.clone(),
@@ -928,7 +933,7 @@ pub fn build_row(
             };
             let spins = [spin(current[0]), spin(current[1]), spin(current[2])];
             let silent = Rc::new(Cell::new(false));
-            let clear_it = clear_button("Reset to Default");
+            let clear_it = clear_button(tr("Reset to Default"));
             {
                 let (ctx, path, spins, silent) =
                     (ctx.clone(), path.clone(), spins.clone(), silent.clone());
